@@ -15,6 +15,11 @@ ENV DJANGO_SETTINGS_MODULE=yamtrack_api.settings \
 
 EXPOSE 8001
 
+# Run as Yamtrack's own user (uid/gid 1000, the PUID/PGID default) so files
+# written to the shared SQLite volume keep the ownership Yamtrack expects.
+# Override with `user:` in compose if your PUID/PGID differ.
+USER 1000:1000
+
 HEALTHCHECK --interval=60s --timeout=10s --start-period=20s --retries=3 \
     CMD wget --no-verbose --tries=1 -O /dev/null http://127.0.0.1:${API_PORT}/api/v1/ping || exit 1
 
