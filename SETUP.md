@@ -33,28 +33,55 @@ The sidecar is published as a ready-made image: **`ghcr.io/ashbruh/yamtrack-mobi
 (linux/amd64 + linux/arm64). A GitHub Action rebuilds it automatically whenever a new Yamtrack release
 ships, tagged `latest` plus the matching Yamtrack version (e.g. `:0.26.3`).
 
-Add this service to the compose file that already runs Yamtrack:
+A complete `docker-compose.yml` running Yamtrack and the sidecar. Both services read the same
+environment block, defined once with a YAML anchor:
 
 ```yaml
+x-yamtrack-env: &yamtrack-env
+  TZ: Europe/Berlin
+  SECRET: change-me-to-a-long-random-string    # openssl rand -hex 32
+  REDIS_URL: redis://yamtrack-redis:6379
+  URLS: https://yamtrack.example.com
+  # Any other Yamtrack variables go here once (TMDB_API, ANILIST_ID, DB_HOST, ...)
+
+services:
+  yamtrack:
+    container_name: yamtrack
+    image: ghcr.io/fuzzygrim/yamtrack:latest
+    restart: unless-stopped
+    depends_on: [redis]
+    environment: *yamtrack-env
+    volumes:
+      - ./db:/yamtrack/db
+    ports:
+      - "8000:8000"
+
   yamtrack-api:
     container_name: yamtrack-api
-    image: ghcr.io/ashbruh/yamtrack-mobile-api:latest
+    image: ghcr.io/ashbruh/yamtrack-mobile-api:latest   # same tag as yamtrack
     restart: unless-stopped
     depends_on: [yamtrack, redis]
     user: "1000:1000"                  # Yamtrack's PUID:PGID (default 1000:1000)
-    environment:
-      # EXACTLY the same variables as your yamtrack service
-      # (SECRET, REDIS_URL, TZ, URLS, TMDB_API, ANILIST_*, DB_* if Postgres, ...)
+    environment: *yamtrack-env         # identical settings, defined once above
     volumes:
-      - ./db:/yamtrack/db              # the SAME db volume as yamtrack (SQLite)
-    networks:
-      - yamtrack                       # so it can reach Redis
-      - pangolin_frontend              # so Pangolin can reach it
+      - ./db:/yamtrack/db              # the same database as yamtrack
+    ports:
+      - "8001:8001"
+
+  redis:
+    container_name: yamtrack-redis
+    image: redis:8-alpine
+    restart: unless-stopped
+    volumes:
+      - redis_data:/data
+
+volumes:
+  redis_data:
 ```
 
-The easiest way to keep the environment identical is a YAML anchor shared by both services
-(`x-yamtrack-env: &yamtrack-env` … `environment: *yamtrack-env`), as in
-`server/docker-compose.example.yml`.
+If you're behind Pangolin (or any proxy on a Docker network), replace the `ports:` entries with the
+proxy's network on both `yamtrack` and `yamtrack-api` (e.g. `networks: [yamtrack, pangolin_frontend]`).
+Pangolin then targets `http://yamtrack-api:8001`.
 
 Rules that matter:
 - **Same `SECRET`, `REDIS_URL` and database settings** as the main container.

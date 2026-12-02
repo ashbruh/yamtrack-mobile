@@ -11,13 +11,54 @@ plus the small API sidecar it talks to.
 
 ## Quick start
 
-1. Add the sidecar to your Yamtrack compose file:
+1. Run the sidecar next to Yamtrack. A complete `docker-compose.yml`:
 
    ```yaml
-   yamtrack-api:
-     image: ghcr.io/ashbruh/yamtrack-mobile-api:latest
-     # same environment + db volume as your yamtrack service; see SETUP.md
+   x-yamtrack-env: &yamtrack-env
+     TZ: Europe/Berlin
+     SECRET: change-me-to-a-long-random-string    # openssl rand -hex 32
+     REDIS_URL: redis://yamtrack-redis:6379
+     URLS: https://yamtrack.example.com
+     # Any other Yamtrack variables go here once (TMDB_API, ANILIST_ID, DB_HOST, ...)
+
+   services:
+     yamtrack:
+       container_name: yamtrack
+       image: ghcr.io/fuzzygrim/yamtrack:latest
+       restart: unless-stopped
+       depends_on: [redis]
+       environment: *yamtrack-env
+       volumes:
+         - ./db:/yamtrack/db
+       ports:
+         - "8000:8000"
+
+     yamtrack-api:
+       container_name: yamtrack-api
+       image: ghcr.io/ashbruh/yamtrack-mobile-api:latest   # same tag as yamtrack
+       restart: unless-stopped
+       depends_on: [yamtrack, redis]
+       user: "1000:1000"                  # Yamtrack's PUID:PGID (default 1000:1000)
+       environment: *yamtrack-env         # identical settings, defined once above
+       volumes:
+         - ./db:/yamtrack/db              # the same database as yamtrack
+       ports:
+         - "8001:8001"
+
+     redis:
+       container_name: yamtrack-redis
+       image: redis:8-alpine
+       restart: unless-stopped
+       volumes:
+         - redis_data:/data
+
+   volumes:
+     redis_data:
    ```
+
+   Both containers read the same `x-yamtrack-env` block, so they always share `SECRET`, Redis and
+   provider keys. Behind a reverse proxy on Docker networks (e.g. Pangolin), drop the `ports:` entries
+   and attach both services to the proxy's network instead.
 
 2. Expose it through your reverse proxy (with proxy auth **off**; the API has its own auth).
 3. Download `Yamtrack-x.y.z.ipa` from [Releases](../../releases), sign it, install it, and sign in.
