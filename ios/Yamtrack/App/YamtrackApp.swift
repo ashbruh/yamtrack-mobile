@@ -78,7 +78,10 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         let ref = MediaRef(source: source, mediaType: type, mediaId: mediaId, title: info["title"] as? String)
         let model = AppModel.shared
         model.popToRoot(.home)
-        if type == .tv, let season = info["season_number"] as? Int {
+        if type == .tv, let season = info["season_number"] as? Int,
+           let episode = info["episode_number"] as? Int, (info["episode_count"] as? Int ?? 1) == 1 {
+            model.open(.episode(ref, season: season, episode: episode), in: .home)
+        } else if type == .tv, let season = info["season_number"] as? Int {
             model.open(.season(ref, season), in: .home)
         } else {
             model.open(.media(ref), in: .home)

@@ -267,6 +267,9 @@ struct MediaDetailView: View {
                 }
                 VStack(spacing: 0) {
                     ForEach(Array(upcoming.prefix(4).enumerated()), id: \.element.id) { index, event in
+                        Button {
+                            if let route = Route.forEvent(event), type == .tv { model.open(route) }
+                        } label: {
                         HStack {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(event.episodeLabel ?? event.title).font(.subheadline.weight(.semibold))
@@ -278,8 +281,15 @@ struct MediaDetailView: View {
                                 .padding(.horizontal, 8).padding(.vertical, 4)
                                 .background(Color.orange.opacity(0.15), in: Capsule())
                                 .foregroundStyle(.orange)
+                            if type == .tv {
+                                Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
+                            }
                         }
                         .padding(.vertical, 10)
+                        .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(type != .tv)
                         if index < min(upcoming.count, 4) - 1 { Divider() }
                     }
                 }
@@ -560,6 +570,7 @@ struct DetailHero: View {
     let score: Double?
     let scoreCount: Int?
     var topContent: String? = nil
+    var onTopContentTap: (() -> Void)? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -593,7 +604,20 @@ struct DetailHero: View {
                     .shadow(color: .black.opacity(0.4), radius: 16, y: 8)
                 VStack(alignment: .leading, spacing: 6) {
                     if let topContent {
-                        Text(topContent).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                        if let onTopContentTap {
+                            Button(action: onTopContentTap) {
+                                HStack(spacing: 3) {
+                                    Text(topContent).lineLimit(1)
+                                    Image(systemName: "chevron.right").font(.caption2.weight(.bold))
+                                }
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(Color.accentColor)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityHint("Opens the show")
+                        } else {
+                            Text(topContent).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                        }
                     }
                     Text(title)
                         .font(.title2.weight(.bold))

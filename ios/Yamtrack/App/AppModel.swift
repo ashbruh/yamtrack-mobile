@@ -8,12 +8,40 @@ enum AppTab: String, Hashable, CaseIterable {
 enum Route: Hashable {
     case media(MediaRef)
     case season(MediaRef, Int)
+    case episode(MediaRef, season: Int, episode: Int)
     case list(CustomListInfo)
     case lists
     case statistics
     case notificationSettings
     case history(MediaRef, MediaType)
     case library(MediaType)
+}
+
+extension Route {
+    /// Same screen regardless of the cached title/image carried in the refs.
+    func isSamePage(as other: Route) -> Bool {
+        func key(_ ref: MediaRef) -> String { "\(ref.source)|\(ref.mediaType.rawValue)|\(ref.mediaId)" }
+        switch (self, other) {
+        case let (.media(a), .media(b)): return key(a) == key(b)
+        case let (.season(a, s1), .season(b, s2)): return key(a) == key(b) && s1 == s2
+        case let (.episode(a, s1, e1), .episode(b, s2, e2)): return key(a) == key(b) && s1 == s2 && e1 == e2
+        default: return self == other
+        }
+    }
+
+    /// Where tapping an upcoming release should go: the episode page for TV
+    /// episodes, otherwise the title's own page (anime episodes have no page).
+    static func forEvent(_ event: EventInfo) -> Route? {
+        guard let item = event.item else { return nil }
+        if item.mediaType == .season, let season = item.seasonNumber {
+            let show = MediaRef(source: item.source, mediaType: .tv, mediaId: item.mediaId, title: item.title, image: item.image)
+            if let number = event.contentNumber {
+                return .episode(show, season: season, episode: number)
+            }
+            return .season(show, season)
+        }
+        return .media(item.ref)
+    }
 }
 
 struct Toast: Identifiable, Equatable {
@@ -37,7 +65,7 @@ final class AppModel {
 
     // Navigation
     var selectedTab: AppTab = .home
-    var paths: [AppTab: NavigationPath] = Dictionary(uniqueKeysWithValues: AppTab.allCases.map { ($0, NavigationPath()) })
+    var paths: [AppTab: [Route]] = Dictionary(uniqueKeysWithValues: AppTab.allCases.map { ($0, []) })
 
     // Feedback
     var toasts: [Toast] = []
@@ -127,7 +155,7 @@ final class AppModel {
         UserDefaults.standard.removeObject(forKey: Self.userKey)
         api = nil
         user = nil
-        paths = Dictionary(uniqueKeysWithValues: AppTab.allCases.map { ($0, NavigationPath()) })
+        paths = Dictionary(uniqueKeysWithValues: AppTab.allCases.map { ($0, []) })
         selectedTab = .home
         Task {
             await ResponseCache.shared.clear()
@@ -228,11 +256,32 @@ final class AppModel {
     func open(_ route: Route, in tab: AppTab? = nil) {
         let target = tab ?? selectedTab
         selectedTab = target
-        paths[target, default: NavigationPath()].append(route)
+        paths[target, default: []].append(route)
+    }
+
+    /// Jump to a related page: pops back to it if it's already in this tab's
+    /// stack (no duplicate screens), otherwise pushes it.
+    func show(_ route: Route) {
+        let tab = selectedTab
+        var stack = paths[tab] ?? []
+        if let index = stack.lastIndex(where: { $0.isSamePage(as: route) }) {
+            stack.removeSubrange((index + 1)...)
+            paths[tab] = stack
+        } else {
+            paths[tab] = stack + [route]
+        }
+    }
+
+    /// Swap the current screen for another (e.g. next episode, other season).
+    func replaceTop(with route: Route) {
+        let tab = selectedTab
+        var stack = paths[tab] ?? []
+        if !stack.isEmpty { stack.removeLast() }
+        paths[tab] = stack + [route]
     }
 
     func popToRoot(_ tab: AppTab) {
-        paths[tab] = NavigationPath()
+        paths[tab] = []
     }
 
     func handle(url: URL) {
@@ -263,15 +312,18 @@ final class AppModel {
             }
             return
         }
-        // yamtrack://media/<source>/<type>/<id>[?season=N]
+        // yamtrack://media/<source>/<type>/<id>[?season=N[&episode=M]]
         guard url.host == "media" else { return }
         let parts = url.pathComponents.filter { $0 != "/" }
         guard parts.count >= 3, let type = MediaType(rawValue: parts[1]) else { return }
-        let season = URLComponents(url: url, resolvingAgainstBaseURL: false)?
-            .queryItems?.first { $0.name == "season" }?.value.flatMap(Int.init)
+        let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        let season = query.first { $0.name == "season" }?.value.flatMap(Int.init)
+        let episode = query.first { $0.name == "episode" }?.value.flatMap(Int.init)
         let ref = MediaRef(source: parts[0], mediaType: type, mediaId: parts[2])
         popToRoot(.home)
-        if let season {
+        if let season, let episode {
+            open(.episode(ref, season: season, episode: episode), in: .home)
+        } else if let season {
             open(.season(ref, season), in: .home)
         } else {
             open(.media(ref), in: .home)

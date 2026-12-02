@@ -58,7 +58,7 @@ struct MainTabView: View {
     private func stack<Content: View>(_ tab: AppTab, @ViewBuilder content: () -> Content) -> some View {
         @Bindable var model = model
         return NavigationStack(path: Binding(
-            get: { model.paths[tab] ?? NavigationPath() },
+            get: { model.paths[tab] ?? [] },
             set: { model.paths[tab] = $0 }
         )) {
             content().withRoutes()
@@ -74,6 +74,8 @@ extension View {
                 MediaDetailView(ref: ref)
             case .season(let ref, let number):
                 SeasonDetailView(ref: ref, seasonNumber: number)
+            case .episode(let ref, let season, let episode):
+                EpisodeDetailView(ref: ref, seasonNumber: season, episodeNumber: episode)
             case .list(let info):
                 ListDetailView(info: info)
             case .lists:

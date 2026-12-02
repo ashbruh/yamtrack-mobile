@@ -216,6 +216,9 @@ episode, the exact one first. If that's too much, turn off ntfy, or disable app 
   metadata refresh, and per-show alert mute.
 - **Season pages:** tap to check off episodes. Long-press an episode for "watched up to here", "watch again",
   "watched on a date…", or to remove a specific watch. Also: "Mark all aired" and a season switcher.
+- **Episode pages:** air time and countdown, overview, watch history and watch actions, previous/next episode,
+  and one-tap links to the season and the show. Upcoming episodes in Up Next, Calendar, show pages and
+  notifications open their episode page directly.
 - **Editor:** status, half-star scores, progress, start and end dates, notes, delete.
 - **Lists** (create, edit, delete, add and remove items), **Statistics** (charts and top rated), and **History**.
 - Server messages from Yamtrack (e.g. "Season 2 was marked in progress automatically") appear as toasts.

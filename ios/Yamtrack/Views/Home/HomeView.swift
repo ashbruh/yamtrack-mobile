@@ -68,7 +68,7 @@ struct HomeView: View {
                 LazyHStack(spacing: 12) {
                     ForEach(upcomingFiltered.prefix(15)) { event in
                         Button {
-                            if let item = event.item { open(item) }
+                            if let route = Route.forEvent(event) { model.open(route) }
                         } label: {
                             AiringCard(event: event)
                         }

@@ -325,6 +325,7 @@ final class NotificationScheduler: NSObject {
         ]
         if let s = item.seasonNumber { info["season_number"] = s }
         if let n = numbers.last { info["episode_number"] = n }
+        info["episode_count"] = numbers.count
         if let t = first.tracking { info["tracking_id"] = t.id }
         content.userInfo = info
         return content

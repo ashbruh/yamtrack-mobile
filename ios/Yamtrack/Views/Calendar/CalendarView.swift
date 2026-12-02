@@ -113,12 +113,7 @@ struct CalendarView: View {
     }
 
     private func open(_ event: EventInfo) {
-        guard let item = event.item else { return }
-        if item.mediaType == .season, let s = item.seasonNumber {
-            model.open(.season(MediaRef(source: item.source, mediaType: .tv, mediaId: item.mediaId, title: item.title, image: item.image), s))
-        } else {
-            model.open(.media(item.ref))
-        }
+        if let route = Route.forEvent(event) { model.open(route) }
     }
 
     private func load() async {

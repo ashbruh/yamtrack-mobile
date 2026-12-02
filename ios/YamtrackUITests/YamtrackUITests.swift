@@ -153,4 +153,58 @@ final class YamtrackUITests: XCTestCase {
         sleep(3)
         shot("13-movie")
     }
+
+    /// Upcoming episode -> episode page -> season -> show, and back to the episode.
+    func testEpisodeNavigation() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ytResetState", "1",
+                               "-ytServer", env["YT_SERVER"] ?? "http://127.0.0.1:8001",
+                               "-ytUser", env["YT_USER"] ?? "tester", "-ytPass", env["YT_PASS"] ?? "tester-pass-123",
+                               "-ytNoNotifPrompt", "1"]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["Up Next"].waitForExistence(timeout: 25))
+
+        // 1. Airing Soon card opens the EPISODE page.
+        let card = app.buttons.matching(NSPredicate(format: "label CONTAINS 'S28 · E7'")).firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 20), "Airing Soon card missing")
+        card.tap()
+        XCTAssertTrue(app.staticTexts["S28 · E7"].waitForExistence(timeout: 20), "Episode page didn't open")
+        XCTAssertTrue(app.buttons["Mark Watched"].waitForExistence(timeout: 5))
+        sleep(2)
+        shot("20-episode")
+
+        // 2. Next / previous episode.
+        let next = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Next'")).firstMatch
+        if next.waitForExistence(timeout: 5) {
+            next.tap()
+            XCTAssertTrue(app.staticTexts["S28 · E8"].waitForExistence(timeout: 10), "Next episode didn't open")
+            app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Previous'")).firstMatch.tap()
+            XCTAssertTrue(app.staticTexts["S28 · E7"].waitForExistence(timeout: 10))
+        }
+
+        // 3. Episode -> season via the breadcrumb.
+        app.buttons.matching(NSPredicate(format: "label CONTAINS 'Season 28'")).firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Episodes"].waitForExistence(timeout: 20), "Season page didn't open")
+        sleep(2)
+        shot("21-season")
+
+        // 4. Season -> show via the show name in the header.
+        let showLink = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Law & Order'")).firstMatch
+        XCTAssertTrue(showLink.waitForExistence(timeout: 10), "Show link missing on season page")
+        showLink.tap()
+        XCTAssertTrue(app.staticTexts["Seasons"].waitForExistence(timeout: 20), "Show page didn't open")
+        sleep(2)
+        shot("22-show")
+
+        // 5. Back to the season, then tap E7's row: returns to the existing
+        //    episode page instead of stacking a duplicate.
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Episodes"].waitForExistence(timeout: 10))
+        let row = app.staticTexts.matching(NSPredicate(format: "label == 'E7'")).firstMatch
+        for _ in 0..<12 where !row.isHittable { app.swipeUp() }
+        row.tap()
+        XCTAssertTrue(app.staticTexts["S28 · E7"].waitForExistence(timeout: 10))
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Up Next"].waitForExistence(timeout: 10), "Expected to pop straight back to Up Next")
+    }
 }

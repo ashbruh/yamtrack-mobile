@@ -16,6 +16,11 @@ struct SeasonDetailView: View {
     @State private var hideWatched = false
 
     private var entry: MediaEntry? { season?.entries.first }
+    private var showRef: MediaRef {
+        MediaRef(source: ref.source, mediaType: .tv, mediaId: ref.mediaId,
+                 title: season?.tvTitle ?? ref.title, image: season?.tvImage ?? ref.image)
+    }
+
     private var seasonRef: MediaRef {
         MediaRef(source: ref.source, mediaType: .tv, mediaId: ref.mediaId, title: ref.title, image: ref.image, seasonNumber: seasonNumber)
     }
@@ -30,7 +35,8 @@ struct SeasonDetailView: View {
                            genres: [],
                            score: season?.score,
                            scoreCount: season?.scoreCount,
-                           topContent: season?.tvTitle ?? ref.title)
+                           topContent: season?.tvTitle ?? ref.title,
+                           onTopContentTap: { model.show(.media(showRef)) })
 
                 if let season {
                     VStack(alignment: .leading, spacing: 20) {
@@ -57,7 +63,7 @@ struct SeasonDetailView: View {
             ToolbarItemGroup(placement: .topBarTrailing) {
                 Button { showLists = true } label: { Image(systemName: "text.badge.plus") }
                 Menu {
-                    Button { model.open(.media(MediaRef(source: ref.source, mediaType: .tv, mediaId: ref.mediaId, title: season?.tvTitle ?? ref.title, image: season?.tvImage ?? ref.image))) } label: {
+                    Button { model.show(.media(showRef)) } label: {
                         Label("Show Details", systemImage: "tv")
                     }
                     if entry != nil {
@@ -108,8 +114,7 @@ struct SeasonDetailView: View {
                         Button {
                             guard n != seasonNumber else { return }
                             Haptics.selection()
-                            model.paths[model.selectedTab]?.removeLast()
-                            model.open(.season(ref, n))
+                            model.replaceTop(with: .season(ref, n))
                         } label: {
                             Text("S\(n)")
                                 .font(.subheadline.weight(.semibold))
@@ -178,10 +183,7 @@ struct SeasonDetailView: View {
                         Task { await toggle(episode) }
                     }
                     .onTapGesture {
-                        withAnimation(.snappy) {
-                            if expanded.contains(episode.episodeNumber) { expanded.remove(episode.episodeNumber) }
-                            else { expanded.insert(episode.episodeNumber) }
-                        }
+                        model.show(.episode(showRef, season: seasonNumber, episode: episode.episodeNumber))
                     }
                     .contextMenu { menu(for: episode) }
                 }
@@ -191,6 +193,9 @@ struct SeasonDetailView: View {
 
     @ViewBuilder
     private func menu(for episode: EpisodeInfo) -> some View {
+        Button { model.show(.episode(showRef, season: seasonNumber, episode: episode.episodeNumber)) } label: {
+            Label("Episode Details", systemImage: "info.circle")
+        }
         if episode.isWatched {
             Button { Task { await watch(episode) } } label: { Label("Watch Again", systemImage: "repeat") }
             Button(role: .destructive) { Task { await unwatch(episode) } } label: { Label("Mark Unwatched", systemImage: "eye.slash") }
