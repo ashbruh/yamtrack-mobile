@@ -73,6 +73,15 @@
       },
       "versions": [
         {
+          "version": "1.1.0",
+          "buildVersion": "5",
+          "date": "2026-12-02T14:38:59Z",
+          "localizedDescription": "Episode pages and easier navigation.\n- New episode page: air time with countdown, overview, watch status and history, Mark Watched / Up to Here / watched on a date, previous and next episode\n- Show › Season links on every episode page\n- The show name on a season page opens the show\n- Upcoming episodes in Up Next, Calendar, show pages and notifications now open the episode page\n- Jumping to a page you came from goes back to it instead of stacking duplicates",
+          "downloadURL": "https://github.com/ashbruh/yamtrack-mobile/releases/download/v1.1.0/Yamtrack-1.1.0.ipa",
+          "size": 2699664,
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "1.0.0",
           "buildVersion": "2",
           "date": "2026-12-02T12:24:54Z",
@@ -82,11 +91,11 @@
           "minOSVersion": "17.0"
         }
       ],
-      "version": "1.0.0",
-      "versionDate": "2026-12-02T12:24:54Z",
-      "versionDescription": "First release: Up Next, calendar, search, library, season tracking, lists, statistics, and exact-time new-episode notifications.",
-      "downloadURL": "https://github.com/ashbruh/yamtrack-mobile/releases/download/v1.0.0/Yamtrack-1.0.0.ipa",
-      "size": 2635913
+      "version": "1.1.0",
+      "versionDate": "2026-12-02T14:38:59Z",
+      "versionDescription": "Episode pages and easier navigation.\n- New episode page: air time with countdown, overview, watch status and history, Mark Watched / Up to Here / watched on a date, previous and next episode\n- Show › Season links on every episode page\n- The show name on a season page opens the show\n- Upcoming episodes in Up Next, Calendar, show pages and notifications now open the episode page\n- Jumping to a page you came from goes back to it instead of stacking duplicates",
+      "downloadURL": "https://github.com/ashbruh/yamtrack-mobile/releases/download/v1.1.0/Yamtrack-1.1.0.ipa",
+      "size": 2699664
     }
   ],
   "news": [
