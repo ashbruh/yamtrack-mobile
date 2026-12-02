@@ -1,0 +1,138 @@
+name: API sidecar image
+
+# Publishes ghcr.io/<owner>/yamtrack-mobile-api, built FROM the matching
+# official Yamtrack image. Tags: `latest`, the Yamtrack version (e.g. `0.26.3`)
+# and the commit (`sha-xxxxxxx`).
+#
+# Runs on every push that touches the sidecar, on demand, and daily so a new
+# Yamtrack release gets a matching sidecar automatically.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "server/**"
+      - ".github/workflows/api-image.yml"
+  schedule:
+    - cron: "17 5 * * *"
+  workflow_dispatch:
+    inputs:
+      yamtrack_version:
+        description: "Yamtrack image tag to build against (blank = latest release)"
+        required: false
+      force:
+        description: "Rebuild even if this version was already published"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: api-image
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Resolve versions
+        id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_VERSION: ${{ inputs.yamtrack_version }}
+        run: |
+          set -euo pipefail
+          owner="${GITHUB_REPOSITORY_OWNER,,}"
+          image="ghcr.io/${owner}/yamtrack-mobile-api"
+          if [ -n "${INPUT_VERSION:-}" ]; then
+            version="${INPUT_VERSION#v}"
+          else
+            tag=$(gh api repos/FuzzyGrim/Yamtrack/releases/latest --jq .tag_name)
+            version="${tag#v}"
+          fi
+          base="ghcr.io/fuzzygrim/yamtrack:${version}"
+          if ! docker buildx imagetools inspect "$base" >/dev/null 2>&1; then
+            echo "Upstream tag ${version} not published yet, falling back to latest"
+            base_tag="latest"
+          else
+            base_tag="${version}"
+          fi
+          skip=false
+          if [ "${GITHUB_EVENT_NAME}" = "schedule" ] && docker buildx imagetools inspect "${image}:${version}" >/dev/null 2>&1; then
+            skip=true
+          fi
+          echo "image=${image}" >> "$GITHUB_OUTPUT"
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+          echo "base_tag=${base_tag}" >> "$GITHUB_OUTPUT"
+          echo "skip=${skip}" >> "$GITHUB_OUTPUT"
+          echo "Yamtrack ${version} (base tag ${base_tag}) -> ${image}; skip=${skip}"
+
+      - uses: docker/setup-qemu-action@v3
+        if: steps.v.outputs.skip != 'true'
+
+      - uses: docker/setup-buildx-action@v3
+        if: steps.v.outputs.skip != 'true'
+
+      # Smoke test: real Redis + fresh database, sign in and hit core endpoints.
+      - name: Build test image (amd64)
+        if: steps.v.outputs.skip != 'true'
+        uses: docker/build-push-action@v6
+        with:
+          context: server
+          load: true
+          tags: yamtrack-api:ci
+          build-args: YAMTRACK_VERSION=${{ steps.v.outputs.base_tag }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Smoke test
+        if: steps.v.outputs.skip != 'true'
+        run: |
+          set -euo pipefail
+          docker network create ci
+          docker run -d --name redis --network ci redis:8-alpine
+          ENV="-e SECRET=ci-secret -e REDIS_URL=redis://redis:6379 -e TZ=UTC"
+          docker run --rm --network ci $ENV -v ci-db:/yamtrack/db yamtrack-api:ci python manage.py migrate --noinput >/dev/null
+          docker run --rm --network ci $ENV -v ci-db:/yamtrack/db yamtrack-api:ci python manage.py shell -c \
+            "from users.models import User; User.objects.create_user('ci', password='ci-pass-12345')"
+          docker run -d --name api --network ci $ENV -v ci-db:/yamtrack/db -p 8001:8001 yamtrack-api:ci
+          for i in $(seq 1 30); do curl -fs localhost:8001/api/v1/ping && break; sleep 2; done
+          echo
+          token=$(curl -fs -X POST localhost:8001/api/v1/auth/login -H 'Content-Type: application/json' \
+            -d '{"username":"ci","password":"ci-pass-12345"}' | python3 -c 'import json,sys;print(json.load(sys.stdin)["token"])')
+          for ep in me home "library/tv" "library/counts" calendar lists sources statistics; do
+            code=$(curl -s -o /tmp/out -w '%{http_code}' -H "Authorization: Bearer $token" "localhost:8001/api/v1/$ep")
+            echo "$ep -> $code"
+            if [ "$code" != "200" ]; then cat /tmp/out; docker logs api; exit 1; fi
+          done
+
+      - uses: docker/login-action@v3
+        if: steps.v.outputs.skip != 'true'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push (amd64 + arm64)
+        if: steps.v.outputs.skip != 'true'
+        uses: docker/build-push-action@v6
+        with:
+          context: server
+          push: true
+          platforms: linux/amd64,linux/arm64
+          build-args: YAMTRACK_VERSION=${{ steps.v.outputs.base_tag }}
+          tags: |
+            ${{ steps.v.outputs.image }}:latest
+            ${{ steps.v.outputs.image }}:${{ steps.v.outputs.version }}
+            ${{ steps.v.outputs.image }}:sha-${{ github.sha }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.description=JSON API sidecar for Yamtrack ${{ steps.v.outputs.version }} (powers the Yamtrack iOS app)
+            org.opencontainers.image.licenses=AGPL-3.0
+            org.opencontainers.image.version=${{ steps.v.outputs.version }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

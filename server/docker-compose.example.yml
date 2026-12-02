@@ -1,0 +1,54 @@
+# Example: your existing Yamtrack stack with the API sidecar added.
+# Only the `yamtrack-api` service is new. Copy it into your own compose file
+# and give it the SAME environment and the SAME db volume as `yamtrack`.
+
+x-yamtrack-env: &yamtrack-env
+  TZ: Asia/Dubai                  # same as your yamtrack container
+  SECRET: change-me-long-string   # same SECRET as your yamtrack container
+  REDIS_URL: redis://redis:6379
+  # If you use PostgreSQL, also copy DB_HOST, DB_NAME, DB_USER, DB_PASSWORD...
+  # If you set TMDB_API / MAL_API / other provider keys, copy them too.
+
+services:
+  yamtrack:
+    container_name: yamtrack
+    image: ghcr.io/fuzzygrim/yamtrack:latest
+    restart: unless-stopped
+    depends_on: [redis]
+    environment: *yamtrack-env
+    volumes:
+      - ./db:/yamtrack/db
+    ports:
+      - "8000:8000"
+
+  yamtrack-api:
+    container_name: yamtrack-api
+    image: ghcr.io/ashbruh/yamtrack-mobile-api:latest   # same tag as yamtrack
+    # Or build it yourself from this folder:
+    # build:
+    #   context: ./yamtrack-api
+    #   args:
+    #     YAMTRACK_VERSION: latest
+    restart: unless-stopped
+    depends_on: [yamtrack, redis]
+    # Run as the same user as Yamtrack (PUID/PGID, default 1000) so the
+    # shared SQLite files keep the right ownership.
+    user: "1000:1000"
+    environment:
+      <<: *yamtrack-env
+      # Optional: lock the API to its public hostname.
+      # API_ALLOWED_HOSTS: yamtrack-api.example.com
+    volumes:
+      - ./db:/yamtrack/db           # the SAME db folder as yamtrack
+    ports:
+      - "8001:8001"
+
+  redis:
+    container_name: yamtrack-redis
+    image: redis:8-alpine
+    restart: unless-stopped
+    volumes:
+      - redis_data:/data
+
+volumes:
+  redis_data:

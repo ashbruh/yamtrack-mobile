@@ -1,0 +1,156 @@
+import XCTest
+
+/// End-to-end checks against a local Yamtrack + API sidecar.
+/// Configure with env vars YT_SERVER, YT_USER, YT_PASS, YT_SHOTS (screenshot dir).
+final class YamtrackUITests: XCTestCase {
+    private var env: [String: String] { ProcessInfo.processInfo.environment }
+    private let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+
+    override func setUp() {
+        continueAfterFailure = false
+    }
+
+    private func shot(_ name: String) {
+        let png = XCUIScreen.main.screenshot().pngRepresentation
+        if let dir = env["YT_SHOTS"] {
+            try? png.write(to: URL(fileURLWithPath: dir).appendingPathComponent("\(name).png"))
+        }
+        let att = XCTAttachment(data: png, uniformTypeIdentifier: "public.png")
+        att.name = name
+        att.lifetime = .keepAlways
+        add(att)
+    }
+
+    private func allowNotificationsIfAsked(timeout: TimeInterval = 8) {
+        let allow = springboard.buttons["Allow"]
+        if allow.waitForExistence(timeout: timeout) { allow.tap() }
+    }
+
+    func testSignInScheduleAndReceiveAlert() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ytResetState", "1"]
+        app.launch()
+
+        // Sign in by typing like a user would.
+        let address = app.textFields["API address, e.g. yamtrack-api.example.com"]
+        XCTAssertTrue(address.waitForExistence(timeout: 10))
+        shot("01-login")
+        address.tap()
+        address.typeText(env["YT_SERVER"] ?? "http://127.0.0.1:8001")
+        let user = app.textFields["Username"]
+        user.tap()
+        user.typeText(env["YT_USER"] ?? "tester")
+        let pass = app.secureTextFields["Password"]
+        pass.tap()
+        pass.typeText(env["YT_PASS"] ?? "tester-pass-123")
+        app.buttons["Sign In"].tap()
+
+        allowNotificationsIfAsked()
+        XCTAssertTrue(app.staticTexts["Up Next"].waitForExistence(timeout: 20))
+        sleep(3)
+        shot("02-home")
+
+        // Alerts screen shows what's scheduled.
+        app.tabBars.buttons["More"].tap()
+        app.staticTexts["New Episode Alerts"].tap()
+        allowNotificationsIfAsked(timeout: 3)
+        let scheduledHeader = app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] 'Scheduled ('")).firstMatch
+        sleep(4)
+        var found = scheduledHeader.exists
+        for _ in 0..<6 where !found {
+            app.swipeUp()
+            found = scheduledHeader.waitForExistence(timeout: 2)
+        }
+        sleep(2)
+        shot("03-alerts")
+        if !found, let dir = env["YT_SHOTS"] {
+            try? app.debugDescription.write(toFile: dir + "/tree.txt", atomically: true, encoding: .utf8)
+        }
+        XCTAssertTrue(found)
+        XCTAssertFalse(scheduledHeader.label.lowercased().contains("scheduled (0)"), "Expected scheduled alerts")
+
+        // Background the app and wait for the planted episode alert to fire.
+        if let waitFor = env["YT_EXPECT_ALERT"] {
+            XCUIDevice.shared.press(.home)
+            let match = springboard.descendants(matching: .any)
+                .matching(NSPredicate(format: "label CONTAINS[c] %@", waitFor)).firstMatch
+            let seconds = Double(env["YT_ALERT_WAIT"] ?? "200") ?? 200
+            let deadline = Date().addingTimeInterval(seconds)
+            var seen = false
+            while Date() < deadline && !seen {
+                if match.exists {
+                    seen = true
+                    print("ALERT_FIRED_AT \(Date().timeIntervalSince1970) label=\(match.label)")
+                    shot("04-banner")
+                    break
+                }
+                usleep(250_000)
+            }
+            if !seen {
+                // Banner may have been missed; look in Notification Center.
+                let start = springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.005))
+                start.press(forDuration: 0.1, thenDragTo: springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.6)))
+                seen = match.waitForExistence(timeout: 5)
+                shot("04-notification-center")
+                if let dir = env["YT_SHOTS"] {
+                    try? springboard.debugDescription.write(toFile: dir + "/springboard.txt", atomically: true, encoding: .utf8)
+                }
+            }
+            XCTAssertTrue(seen, "Alert '\(waitFor)' did not fire")
+        }
+    }
+
+    func testTrackingFlows() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ytServer", env["YT_SERVER"] ?? "http://127.0.0.1:8001",
+                               "-ytUser", env["YT_USER"] ?? "tester", "-ytPass", env["YT_PASS"] ?? "tester-pass-123",
+                               "-ytNoNotifPrompt", "1"]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["Up Next"].waitForExistence(timeout: 20))
+        sleep(2)
+
+        // Quick +1 from Up Next shows a confirmation toast.
+        let plus = app.buttons["Mark next episode watched"].firstMatch
+        XCTAssertTrue(plus.waitForExistence(timeout: 10))
+        plus.tap()
+        let toast = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Watched '")).firstMatch
+        XCTAssertTrue(toast.waitForExistence(timeout: 15), "No 'Watched' toast after +1")
+        shot("10-plus-one")
+
+        // Open a season from Continue Watching and toggle an episode.
+        app.staticTexts["The Last of Us"].firstMatch.tap()
+        let watchButton = app.buttons["Mark watched"].firstMatch
+        XCTAssertTrue(watchButton.waitForExistence(timeout: 15))
+        let before = app.buttons.matching(identifier: "Mark unwatched").count
+        watchButton.tap()
+        sleep(4)
+        let after = app.buttons.matching(identifier: "Mark unwatched").count
+        shot("11-season")
+        XCTAssertGreaterThan(after, before, "Episode didn't flip to watched")
+        // Undo it again.
+        app.buttons.matching(identifier: "Mark unwatched").allElementsBoundByIndex.last?.tap()
+        sleep(4)
+
+        // Search and add a movie to Planning from its detail page.
+        app.tabBars.buttons["Search"].tap()
+        app.buttons["Movies"].firstMatch.tap()
+        let field = app.searchFields.firstMatch
+        field.tap()
+        field.typeText("Interstellar\n")
+        let result = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Interstellar'")).firstMatch
+        let gotResult = result.waitForExistence(timeout: 20)
+        shot("12-search")
+        if !gotResult, let dir = env["YT_SHOTS"] {
+            try? app.debugDescription.write(toFile: dir + "/search-tree.txt", atomically: true, encoding: .utf8)
+        }
+        XCTAssertTrue(gotResult)
+        result.tap()
+        let planning = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Planning'")).firstMatch
+        if planning.waitForExistence(timeout: 15) {
+            planning.tap()
+            XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Added as'")).firstMatch.waitForExistence(timeout: 15))
+        }
+        sleep(3)
+        shot("13-movie")
+    }
+}
