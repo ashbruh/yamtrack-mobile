@@ -16,6 +16,12 @@ on:
 permissions:
   contents: write
 
+# A main push and a release tag on the same commit would build the same IPA
+# twice on scarce macOS runners; keep only the newest (the tag run).
+concurrency:
+  group: ios-${{ github.sha }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: macos-latest
