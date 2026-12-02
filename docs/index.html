@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Yamtrack for iOS</title>
+<meta name="description" content="Native iOS app for Yamtrack. Add the source to SideStore, AltStore or FlareStore.">
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<meta property="og:title" content="Yamtrack for iOS">
+<meta property="og:description" content="Track shows, movies & anime on your Yamtrack server. Alerts the second new episodes air.">
+<meta property="og:image" content="https://ashbruh.github.io/yamtrack-mobile/icon.png">
+<style>
+  :root {
+    --bg: #f4f3fb; --card: #ffffff; --text: #17152b; --muted: #6b6884; --line: #e6e3f3;
+    --accent: #6246e6; --accent2: #e84c8c;
+    color-scheme: light dark;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0d0c17; --card: #17152a; --text: #f3f1ff; --muted: #a29fbd; --line: #2a2744; }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; font: 16px/1.5 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+    background: var(--bg); color: var(--text);
+  }
+  .hero {
+    background: radial-gradient(1200px 500px at 10% -10%, rgba(98,70,230,.35), transparent 60%),
+                radial-gradient(900px 500px at 110% 10%, rgba(232,76,140,.28), transparent 60%);
+    padding: 56px 20px 32px;
+  }
+  .wrap { max-width: 880px; margin: 0 auto; }
+  .head { display: flex; gap: 20px; align-items: center; }
+  .icon { width: 96px; height: 96px; border-radius: 22px; box-shadow: 0 12px 30px rgba(98,70,230,.35); flex: none; }
+  h1 { font-size: 34px; line-height: 1.1; margin: 0 0 6px; letter-spacing: -.02em; }
+  .sub { color: var(--muted); margin: 0; }
+  .buttons { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin: 28px 0 10px; }
+  .btn {
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+    padding: 14px 18px; border-radius: 14px; font-weight: 600; text-decoration: none; border: 0;
+    font-size: 16px; cursor: pointer; color: #fff; transition: transform .1s ease, opacity .2s;
+  }
+  .btn:active { transform: scale(.98); }
+  .sidestore { background: linear-gradient(135deg, #7c3aed, #a855f7); }
+  .altstore { background: linear-gradient(135deg, #0f9d8a, #16c2a3); }
+  .flarestore { background: linear-gradient(135deg, #f97316, #ef4444); }
+  .secondary { background: var(--card); color: var(--text); border: 1px solid var(--line); }
+  .url {
+    display: flex; gap: 8px; align-items: center; background: var(--card); border: 1px solid var(--line);
+    border-radius: 12px; padding: 10px 12px; margin-top: 8px; font: 13px ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  .url code { flex: 1; overflow-x: auto; white-space: nowrap; }
+  .url button { border: 0; background: var(--accent); color: #fff; border-radius: 8px; padding: 6px 10px; font-weight: 600; cursor: pointer; }
+  main { padding: 8px 20px 56px; }
+  h2 { font-size: 22px; margin: 36px 0 12px; letter-spacing: -.01em; }
+  .shots { display: flex; gap: 14px; overflow-x: auto; padding-bottom: 8px; scroll-snap-type: x mandatory; }
+  .shots img { height: 460px; border-radius: 22px; border: 1px solid var(--line); scroll-snap-align: start; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 18px 20px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+  .grid .card h3 { margin: 0 0 4px; font-size: 16px; }
+  .grid .card p { margin: 0; color: var(--muted); font-size: 14px; }
+  ol { padding-left: 20px; margin: 0; } li { margin: 6px 0; }
+  a { color: var(--accent); }
+  .muted { color: var(--muted); font-size: 14px; }
+  .toast {
+    position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%) translateY(40px); opacity: 0;
+    background: #17152b; color: #fff; padding: 10px 16px; border-radius: 999px; transition: .25s; font-weight: 600;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  footer { text-align: center; color: var(--muted); font-size: 13px; padding: 24px; }
+</style>
+</head>
+<body>
+<section class="hero">
+  <div class="wrap">
+    <div class="head">
+      <img class="icon" src="icon.png" alt="Yamtrack app icon">
+      <div>
+        <h1>Yamtrack for iOS</h1>
+        <p class="sub">Track shows, movies &amp; anime on your self-hosted Yamtrack, and get alerted the second new episodes air.</p>
+        <p class="sub" id="version"></p>
+      </div>
+    </div>
+
+    <div class="buttons">
+      <a class="btn sidestore" href="add/sidestore/">＋ Add to SideStore</a>
+      <a class="btn altstore" href="add/altstore/">＋ Add to AltStore</a>
+      <a class="btn flarestore" href="add/flarestore/">＋ Add to FlareStore</a>
+    </div>
+    <div class="url">
+      <code id="src">https://ashbruh.github.io/yamtrack-mobile/source.json</code>
+      <button type="button" onclick="copySource()">Copy</button>
+    </div>
+    <p class="muted">Works with any app that reads AltStore-format sources (SideStore, AltStore, FlareStore, Feather, ESign, Scarlet…).
+      Prefer to sign it yourself? <a href="https://github.com/ashbruh/yamtrack-mobile/releases/latest">Download the IPA</a>.</p>
+  </div>
+</section>
+
+<main>
+  <div class="wrap">
+    <h2>Screenshots</h2>
+    <div class="shots">
+      <img src="screenshots/01.jpg" alt="Up Next" loading="lazy">
+      <img src="screenshots/02.jpg" alt="Season episodes" loading="lazy">
+      <img src="screenshots/03.jpg" alt="Scheduled alerts" loading="lazy">
+      <img src="screenshots/04.jpg" alt="Movie details" loading="lazy">
+      <img src="screenshots/05.jpg" alt="Search" loading="lazy">
+      <img src="screenshots/06.jpg" alt="Anime details" loading="lazy">
+      <img src="screenshots/07.jpg" alt="Calendar" loading="lazy">
+    </div>
+
+    <h2>Features</h2>
+    <div class="grid">
+      <div class="card"><h3>Up Next</h3><p>Airing-soon countdowns, "N new" badges and one-tap "watched next episode".</p></div>
+      <div class="card"><h3>Alerts on the second</h3><p>Uses Yamtrack's exact air times (TVMaze &amp; AniList). Works with the app closed, and has a Mark as Watched action.</p></div>
+      <div class="card"><h3>Calendar</h3><p>Every upcoming release in your local time zone.</p></div>
+      <div class="card"><h3>Search &amp; track</h3><p>TMDB, MyAnimeList and AniList. Scores, progress, dates, notes and rewatches.</p></div>
+      <div class="card"><h3>Seasons</h3><p>Check off episodes, mark watched up to an episode, log watch dates.</p></div>
+      <div class="card"><h3>Library, lists &amp; stats</h3><p>Filters, sorting, custom lists, history and charts, all synced with the web UI.</p></div>
+    </div>
+
+    <h2>Before you install</h2>
+    <div class="card">
+      <ol>
+        <li>Run the API sidecar next to your Yamtrack: <code>ghcr.io/ashbruh/yamtrack-mobile-api:latest</code>
+          (<a href="https://github.com/ashbruh/yamtrack-mobile/blob/main/SETUP.md">setup guide</a>).</li>
+        <li>Expose it through your reverse proxy with proxy authentication off. The API has its own login.</li>
+        <li>Install the app from the source above and sign in with your Yamtrack account.</li>
+      </ol>
+    </div>
+  </div>
+</main>
+<footer>Yamtrack Mobile · <a href="https://github.com/ashbruh/yamtrack-mobile">GitHub</a> · Not affiliated with the Yamtrack project · AGPL-3.0</footer>
+<div class="toast" id="toast">Source URL copied</div>
+<script>
+  const SOURCE = "https://ashbruh.github.io/yamtrack-mobile/source.json";
+  async function copySource() {
+    try { await navigator.clipboard.writeText(SOURCE); }
+    catch (e) {
+      const t = document.createElement("textarea"); t.value = SOURCE; document.body.appendChild(t);
+      t.select(); document.execCommand("copy"); t.remove();
+    }
+    const toast = document.getElementById("toast");
+    toast.classList.add("show"); setTimeout(() => toast.classList.remove("show"), 1800);
+  }
+  fetch("source.json", { cache: "no-store" }).then(r => r.json()).then(s => {
+    const v = s.apps[0].versions[0];
+    document.getElementById("version").textContent =
+      `Version ${v.version} · iOS ${v.minOSVersion}+ · ${(v.size / 1048576).toFixed(1)} MB`;
+  }).catch(() => {});
+</script>
+</body>
+</html>

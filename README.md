@@ -1,5 +1,22 @@
 # Yamtrack Mobile
 
+<p align="center">
+  <img src="docs/icon.png" width="96" alt="Yamtrack app icon">
+</p>
+
+<p align="center">
+  <a href="https://ashbruh.github.io/yamtrack-mobile/add/sidestore/"><img src="https://img.shields.io/badge/Add_to-SideStore-8b5cf6?style=for-the-badge&logo=apple&logoColor=white" alt="Add to SideStore"></a>
+  <a href="https://ashbruh.github.io/yamtrack-mobile/add/altstore/"><img src="https://img.shields.io/badge/Add_to-AltStore-14b8a6?style=for-the-badge&logo=apple&logoColor=white" alt="Add to AltStore"></a>
+  <a href="https://ashbruh.github.io/yamtrack-mobile/add/flarestore/"><img src="https://img.shields.io/badge/Add_to-FlareStore-f97316?style=for-the-badge&logo=apple&logoColor=white" alt="Add to FlareStore"></a>
+</p>
+
+<p align="center">
+  <b>Source URL:</b> <code>https://ashbruh.github.io/yamtrack-mobile/source.json</code><br>
+  <a href="https://github.com/ashbruh/yamtrack-mobile/releases/latest">Latest IPA</a> ·
+  <a href="https://ashbruh.github.io/yamtrack-mobile/">Website</a> ·
+  <a href="SETUP.md">Setup guide</a>
+</p>
+
 A native iOS app for [Yamtrack](https://github.com/FuzzyGrim/Yamtrack), the self-hosted media tracker,
 plus the small API sidecar it talks to.
 
@@ -61,7 +78,8 @@ plus the small API sidecar it talks to.
    and attach both services to the proxy's network instead.
 
 2. Expose it through your reverse proxy (with proxy auth **off**; the API has its own auth).
-3. Download `Yamtrack-x.y.z.ipa` from [Releases](../../releases), sign it, install it, and sign in.
+3. Install the app: tap a button above to add the source to SideStore/AltStore/FlareStore (or download
+   `Yamtrack-x.y.z.ipa` from [Releases](../../releases) and sign it yourself), then sign in.
 
 Full instructions, including notifications and the ntfy backup, are in **[SETUP.md](SETUP.md)**.
 
@@ -71,6 +89,7 @@ Full instructions, including notifications and the ntfy backup, are in **[SETUP.
 |---|---|---|
 | `ghcr.io/ashbruh/yamtrack-mobile-api:latest` / `:<yamtrack version>` | GHCR, amd64 + arm64 | `.github/workflows/api-image.yml` (on push + daily check for new Yamtrack releases) |
 | `Yamtrack-x.y.z.ipa` (unsigned) | GitHub Releases | `.github/workflows/ios.yml` (push a `v*` tag) |
+| `source.json` (AltStore format) | GitHub Pages | Updated by `ios.yml` after each release (`scripts/update_source.py`) |
 
 ## License
 

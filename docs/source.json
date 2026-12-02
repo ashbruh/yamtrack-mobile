@@ -1,0 +1,104 @@
+{
+  "name": "Yamtrack Mobile",
+  "identifier": "io.github.ashbruh.yamtrack-mobile",
+  "subtitle": "Native iOS app for your Yamtrack server",
+  "description": "The official source for the Yamtrack iOS app. Track TV shows, movies and anime on your self-hosted Yamtrack, and get notified the moment new episodes air.",
+  "iconURL": "https://ashbruh.github.io/yamtrack-mobile/icon.png",
+  "website": "https://ashbruh.github.io/yamtrack-mobile/",
+  "tintColor": "#6246E6",
+  "featuredApps": [
+    "com.ahmedrazak.yamtrack"
+  ],
+  "apps": [
+    {
+      "name": "Yamtrack",
+      "bundleIdentifier": "com.ahmedrazak.yamtrack",
+      "developerName": "ashbruh",
+      "subtitle": "Track shows, movies & anime on Yamtrack",
+      "localizedDescription": "A native iOS client for Yamtrack, the self-hosted media tracker.\n\n• Up Next: what's airing soon with live countdowns, and one tap to mark the next episode watched\n• Exact-time alerts: notified the second new TV and anime episodes air, with Mark as Watched right from the notification\n• Calendar of upcoming releases in your time zone\n• Search TMDB, MyAnimeList and AniList; track movies, shows and anime\n• Season pages with per-episode check-offs, rewatches and watch dates\n• Library with filters, sorting and search; lists, history and statistics\n\nRequires your own Yamtrack server with the yamtrack-mobile API sidecar (ghcr.io/ashbruh/yamtrack-mobile-api). Setup guide: https://github.com/ashbruh/yamtrack-mobile/blob/main/SETUP.md",
+      "iconURL": "https://ashbruh.github.io/yamtrack-mobile/icon.png",
+      "tintColor": "#6246E6",
+      "category": "entertainment",
+      "screenshots": {
+        "iphone": [
+          {
+            "imageURL": "https://ashbruh.github.io/yamtrack-mobile/screenshots/01.jpg",
+            "width": 599,
+            "height": 1304
+          },
+          {
+            "imageURL": "https://ashbruh.github.io/yamtrack-mobile/screenshots/02.jpg",
+            "width": 599,
+            "height": 1304
+          },
+          {
+            "imageURL": "https://ashbruh.github.io/yamtrack-mobile/screenshots/03.jpg",
+            "width": 599,
+            "height": 1304
+          },
+          {
+            "imageURL": "https://ashbruh.github.io/yamtrack-mobile/screenshots/04.jpg",
+            "width": 599,
+            "height": 1304
+          },
+          {
+            "imageURL": "https://ashbruh.github.io/yamtrack-mobile/screenshots/05.jpg",
+            "width": 599,
+            "height": 1304
+          },
+          {
+            "imageURL": "https://ashbruh.github.io/yamtrack-mobile/screenshots/06.jpg",
+            "width": 414,
+            "height": 900
+          },
+          {
+            "imageURL": "https://ashbruh.github.io/yamtrack-mobile/screenshots/07.jpg",
+            "width": 414,
+            "height": 900
+          }
+        ]
+      },
+      "screenshotURLs": [
+        "https://ashbruh.github.io/yamtrack-mobile/screenshots/01.jpg",
+        "https://ashbruh.github.io/yamtrack-mobile/screenshots/02.jpg",
+        "https://ashbruh.github.io/yamtrack-mobile/screenshots/03.jpg",
+        "https://ashbruh.github.io/yamtrack-mobile/screenshots/04.jpg",
+        "https://ashbruh.github.io/yamtrack-mobile/screenshots/05.jpg",
+        "https://ashbruh.github.io/yamtrack-mobile/screenshots/06.jpg",
+        "https://ashbruh.github.io/yamtrack-mobile/screenshots/07.jpg"
+      ],
+      "appPermissions": {
+        "entitlements": [],
+        "privacy": {}
+      },
+      "versions": [
+        {
+          "version": "1.0.0",
+          "buildVersion": "2",
+          "date": "2026-12-02T12:24:54Z",
+          "localizedDescription": "First release: Up Next, calendar, search, library, season tracking, lists, statistics, and exact-time new-episode notifications.",
+          "downloadURL": "https://github.com/ashbruh/yamtrack-mobile/releases/download/v1.0.0/Yamtrack-1.0.0.ipa",
+          "size": 2635913,
+          "minOSVersion": "17.0"
+        }
+      ],
+      "version": "1.0.0",
+      "versionDate": "2026-12-02T12:24:54Z",
+      "versionDescription": "First release: Up Next, calendar, search, library, season tracking, lists, statistics, and exact-time new-episode notifications.",
+      "downloadURL": "https://github.com/ashbruh/yamtrack-mobile/releases/download/v1.0.0/Yamtrack-1.0.0.ipa",
+      "size": 2635913
+    }
+  ],
+  "news": [
+    {
+      "identifier": "yamtrack-mobile-1.0.0",
+      "title": "Yamtrack for iOS is here",
+      "caption": "Native app with exact-time episode alerts.",
+      "date": "2026-12-02",
+      "tintColor": "#6246E6",
+      "imageURL": "https://ashbruh.github.io/yamtrack-mobile/screenshots/01.jpg",
+      "appID": "com.ahmedrazak.yamtrack",
+      "notify": false
+    }
+  ]
+}
