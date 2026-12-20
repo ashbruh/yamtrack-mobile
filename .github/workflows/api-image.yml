@@ -7,14 +7,9 @@ name: API sidecar image
 # Runs on every push that touches the sidecar, on demand, and daily so a new
 # Yamtrack release gets a matching sidecar automatically.
 
+# LEGACY: app 1.2+ uses the ashbruh/Yamtrack image instead. Kept runnable by
+# hand for anyone still on app 1.0/1.1.
 on:
-  push:
-    branches: [main]
-    paths:
-      - "server/**"
-      - ".github/workflows/api-image.yml"
-  schedule:
-    - cron: "17 5 * * *"
   workflow_dispatch:
     inputs:
       yamtrack_version:

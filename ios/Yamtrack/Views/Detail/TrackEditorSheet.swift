@@ -216,7 +216,7 @@ struct TrackEditorSheet: View {
         saving = true
         defer { saving = false }
         do {
-            let r = try await api.deleteEntry(type: type, instanceId: entry.id)
+            let r = try await api.deleteEntry(type: type, source: source, mediaId: mediaId, seasonNumber: seasonNumber, instanceId: entry.id)
             Haptics.warning()
             model.didMutate(messages: r.messages)
             dismiss()

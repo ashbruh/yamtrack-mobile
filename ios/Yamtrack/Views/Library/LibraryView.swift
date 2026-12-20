@@ -195,7 +195,7 @@ struct LibraryListView: View {
         if !silent { isLoading = true }
         defer { isLoading = false }
         do {
-            async let countsTask = try? api.libraryCounts()
+            async let countsTask = try? api.libraryCounts(for: type)
             let result = try await api.library(type: type, status: status, sort: sort, search: search, page: 1)
             withAnimation(.snappy) {
                 entries = result.results
@@ -204,7 +204,7 @@ struct LibraryListView: View {
             hasNext = result.hasNext
             total = result.total
             error = nil
-            if let c = await countsTask?.counts[type.rawValue] { counts = c }
+            if let c = await countsTask { counts = c }
         } catch is CancellationError {
         } catch {
             self.error = error
@@ -302,7 +302,7 @@ struct LibraryEntryMenu: View {
         guard let api = model.api else { return }
         Task {
             do {
-                let r = try await api.changeProgress(type: entry.mediaType, instanceId: entry.id, increase: true)
+                let r = try await api.changeProgress(entry: entry, increase: true)
                 Haptics.success()
                 model.didMutate(messages: r.messages)
             } catch { model.show(error: error) }

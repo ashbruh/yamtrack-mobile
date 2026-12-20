@@ -218,6 +218,16 @@ struct MediaCard: Codable, Hashable, Identifiable {
         case itemId = "id"
     }
 
+    init(mediaId: String, source: String, mediaType: MediaType, title: String?, image: String?,
+         releaseYear: JSONValue? = nil, year: JSONValue? = nil, seasonNumber: Int? = nil,
+         seasonTitle: String? = nil, firstAirDate: String? = nil, maxProgress: Int? = nil,
+         tracked: TrackedSummary? = nil, itemId: Int? = nil) {
+        self.mediaId = mediaId; self.source = source; self.mediaType = mediaType
+        self.title = title; self.image = image; self.releaseYear = releaseYear; self.year = year
+        self.seasonNumber = seasonNumber; self.seasonTitle = seasonTitle; self.firstAirDate = firstAirDate
+        self.maxProgress = maxProgress; self.tracked = tracked; self.itemId = itemId
+    }
+
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         if let s = try? c.decode(String.self, forKey: .mediaId) { mediaId = s }

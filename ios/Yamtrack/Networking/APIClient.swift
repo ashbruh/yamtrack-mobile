@@ -98,6 +98,8 @@ actor ResponseCache {
 final class APIClient: @unchecked Sendable {
     let baseURL: URL
     var token: String?
+    /// Used to tell which custom lists the user owns.
+    var currentUsername: String?
     var extraHeaders: [String: String]
     var onUnauthorized: (@Sendable () -> Void)?
 
@@ -128,7 +130,9 @@ final class APIClient: @unchecked Sendable {
     }
 
     /// Normalizes what the user typed into the API root, e.g.
-    /// "yamtrack-api.example.com" -> "https://yamtrack-api.example.com/api/v1/".
+    /// Normalizes what the user typed into the server root, e.g.
+    /// "yamtrack.example.com" -> "https://yamtrack.example.com/". Paths such as
+    /// "/api/v1" (from older app versions) are stripped.
     static func normalize(_ raw: String) -> URL? {
         var s = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !s.isEmpty else { return nil }
@@ -136,10 +140,11 @@ final class APIClient: @unchecked Sendable {
             s = "https://" + s
         }
         while s.hasSuffix("/") { s.removeLast() }
-        if s.hasSuffix("/api/v1") { s += "/" }
-        else if s.hasSuffix("/api") { s += "/v1/" }
-        else { s += "/api/v1/" }
-        return URL(string: s)
+        for suffix in ["/api/ext/v1", "/api/v1", "/api"] where s.lowercased().hasSuffix(suffix) {
+            s.removeLast(suffix.count)
+            break
+        }
+        return URL(string: s + "/")
     }
 
     private func url(_ path: String, query: [String: String?] = [:]) throws -> URL {
@@ -157,15 +162,33 @@ final class APIClient: @unchecked Sendable {
     }
 
     func post<T: Decodable>(_ path: String, body: [String: Any?] = [:], as type: T.Type = T.self) async throws -> T {
-        let clean = body.compactMapValues { $0 }.mapValues { $0 is NSNull ? NSNull() : $0 }
-        let data = try JSONSerialization.data(withJSONObject: clean)
-        let response = try await raw("POST", path, body: data)
-        return try decode(response)
+        try await send("POST", path, body: body)
+    }
+
+    func patch<T: Decodable>(_ path: String, body: [String: Any?] = [:], as type: T.Type = T.self) async throws -> T {
+        try await send("PATCH", path, body: body)
     }
 
     func delete<T: Decodable>(_ path: String, as type: T.Type = T.self) async throws -> T {
         let response = try await raw("DELETE", path, body: nil)
         return try decode(response)
+    }
+
+    /// Requests whose response body the caller doesn't need (204s included).
+    func perform(_ method: String, _ path: String, body: [String: Any?]? = nil) async throws {
+        let data = try body.map { try Self.encode($0) }
+        _ = try await raw(method, path, body: data)
+    }
+
+    private func send<T: Decodable>(_ method: String, _ path: String, body: [String: Any?]) async throws -> T {
+        let response = try await raw(method, path, body: try Self.encode(body))
+        return try decode(response)
+    }
+
+    /// `nil` values are dropped; `NSNull()` values are sent as JSON null (to clear a field).
+    private static func encode(_ body: [String: Any?]) throws -> Data {
+        let clean = body.compactMapValues { $0 }
+        return try JSONSerialization.data(withJSONObject: clean)
     }
 
     /// GET that returns the cached copy first (if any), then the fresh one.
@@ -243,9 +266,12 @@ final class APIClient: @unchecked Sendable {
         let contentType = http.value(forHTTPHeaderField: "Content-Type") ?? ""
         let isJSON = contentType.contains("json")
 
+        if http.statusCode == 204 || ((200..<300).contains(http.statusCode) && data.isEmpty) {
+            return Data("{}".utf8)
+        }
         if (200..<300).contains(http.statusCode) {
             guard isJSON else {
-                throw APIError.notAnAPI("The server answered, but not with Yamtrack API data. Check that the address points to the yamtrack-api container (and that Pangolin auth is turned off for it).")
+                throw APIError.notAnAPI("The server answered, but not with Yamtrack API data. Check the address, and that your proxy (e.g. Pangolin) lets /api/ through without its login page.")
             }
             return data
         }
@@ -256,17 +282,26 @@ final class APIClient: @unchecked Sendable {
                 if token != nil { onUnauthorized?() }
                 throw APIError.unauthorized(message)
             }
-            throw APIError.notAnAPI("The request was blocked before reaching Yamtrack (HTTP 401). This usually means an auth proxy such as Pangolin is protecting the API address. Disable authentication for the API resource.")
+            throw APIError.notAnAPI("The request was blocked before reaching Yamtrack (HTTP 401). An auth proxy such as Pangolin is protecting /api/. Add a bypass rule for the /api/* path.")
         }
         if !isJSON {
-            throw APIError.notAnAPI("HTTP \(http.statusCode) from server. Is the Yamtrack API sidecar running at this address?")
+            throw APIError.notAnAPI("HTTP \(http.statusCode) from server. Is this the ashbruh/Yamtrack image (official API + mobile extras)?")
         }
         throw APIError.server(status: http.statusCode, message: message)
     }
 
     private static func errorMessage(from data: Data) -> String? {
         guard let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
-        return obj["error"] as? String
+        // Official API: {"detail": "...", "errors": {"field": ["message"]}}
+        if let errors = obj["errors"] as? [String: Any], !errors.isEmpty {
+            let parts = errors.compactMap { key, value -> String? in
+                let messages = (value as? [String]) ?? [(value as? String) ?? ""]
+                let text = messages.filter { !$0.isEmpty }.joined(separator: " ")
+                return text.isEmpty ? nil : (key == "non_field_errors" ? text : "\(key.replacingOccurrences(of: "_", with: " ").capitalized): \(text)")
+            }
+            if !parts.isEmpty { return parts.joined(separator: "\n") }
+        }
+        return (obj["detail"] as? String) ?? (obj["error"] as? String)
     }
 
     private static func describe(_ error: URLError) -> String {

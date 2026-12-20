@@ -218,7 +218,7 @@ struct HomeView: View {
         busyIds.insert(entry.id)
         defer { busyIds.remove(entry.id) }
         do {
-            let response = try await api.changeProgress(type: entry.mediaType, instanceId: entry.id, increase: increase)
+            let response = try await api.changeProgress(entry: entry, increase: increase)
             increase ? Haptics.success() : Haptics.tap()
             if let updated = response.entry {
                 replace(updated)

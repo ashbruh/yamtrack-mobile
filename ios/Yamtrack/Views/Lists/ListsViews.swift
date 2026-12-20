@@ -75,11 +75,11 @@ struct ListsPickerSheet: View {
     }
 
     private func toggle(_ list: ListMembership) async {
-        guard let api = model.api, let item else { return }
+        guard let api = model.api, item != nil else { return }
         busy.insert(list.id)
         defer { busy.remove(list.id) }
         do {
-            let r = try await api.toggle(itemId: item.id, listId: list.id)
+            let r = try await api.toggle(ref: ref, listId: list.id, add: !list.hasItem)
             Haptics.selection()
             if let i = lists.firstIndex(where: { $0.id == list.id }) { lists[i].hasItem = r.hasItem }
             model.didMutate()
@@ -274,10 +274,8 @@ struct ListDetailView: View {
                             Button { model.open(.media(card.ref)) } label: { MediaCardCell(card: card, showType: true) }
                                 .buttonStyle(.plain)
                                 .contextMenu {
-                                    if let itemId = card.itemId {
-                                        Button(role: .destructive) { Task { await remove(itemId) } } label: {
-                                            Label("Remove from List", systemImage: "minus.circle")
-                                        }
+                                    Button(role: .destructive) { Task { await remove(card) } } label: {
+                                        Label("Remove from List", systemImage: "minus.circle")
                                     }
                                 }
                                 .onAppear { if card.id == items.last?.id { Task { await loadMore() } } }
@@ -334,11 +332,11 @@ struct ListDetailView: View {
         }
     }
 
-    private func remove(_ itemId: Int) async {
+    private func remove(_ card: MediaCard) async {
         guard let api = model.api else { return }
         do {
-            _ = try await api.toggle(itemId: itemId, listId: info.id)
-            withAnimation { items.removeAll { $0.itemId == itemId } }
+            _ = try await api.toggle(ref: card.ref, listId: info.id, add: false)
+            withAnimation { items.removeAll { $0.id == card.id } }
             Haptics.tap()
         } catch { model.show(error: error) }
     }

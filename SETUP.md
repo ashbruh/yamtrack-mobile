@@ -1,134 +1,80 @@
 # Yamtrack for iOS: Setup Guide
 
-This folder contains:
-
-| Path | What it is |
+| Piece | What it is |
 |---|---|
-| `Yamtrack.ipa` | The iOS app, **unsigned**. Download the latest from the repo's **Releases** page and sign it with your Apple Developer account. |
-| `server/` | **Yamtrack API sidecar**, a small JSON API the app talks to. |
+| **`ghcr.io/ashbruh/yamtrack`** | Yamtrack itself, from the [ashbruh/Yamtrack](https://github.com/ashbruh/Yamtrack) fork: upstream `dev` with Yamtrack's **official REST API**, plus a few mobile extras. Replaces the official image. |
+| `Yamtrack-x.y.z.ipa` | The iOS app, **unsigned**. Install it from the SideStore/AltStore/FlareStore source, or from **Releases**. |
 | `ios/` | App source code (SwiftUI, iOS 17+). `project.yml` regenerates the Xcode project. |
+| `server/` | *Legacy.* The old API sidecar for app 1.0–1.1. Not used from 1.2 on. |
 
 ## How it fits together
 
 ```
-iPhone app ──HTTPS──► yamtrack-api.ahmed-aio.fyi ──► Pangolin ──► yamtrack-api container (:8001)
-                                                                     │  same database + Redis
-yamtrack.ahmed-aio.fyi ──► Pangolin (SSO) ──► yamtrack container ◄──┘  (your existing one, untouched)
+iPhone app ──HTTPS──► yamtrack.ahmed-aio.fyi/api/... ──► Pangolin (bypass rule for /api/*) ──┐
+                                                                                             ▼
+Browser ─────HTTPS──► yamtrack.ahmed-aio.fyi ──────────► Pangolin (SSO) ──────────► yamtrack container
 ```
 
-Yamtrack itself has no JSON API; it's a server-rendered website. The sidecar is built **from the official
-Yamtrack image**, so it runs the exact same code as your server, and it reads and writes the same database.
-Anything you do in the app shows up on the website instantly, and vice versa. Yamtrack's own logic
-(auto-completing seasons, status changes, history, calendar refreshes) runs exactly as it does on the web.
+Yamtrack's developer is building an official REST API (`/api/v1/`). It's merged into the `dev` branch
+but not into a release yet. The fork follows `dev` and adds a handful of extra endpoints under
+`/api/ext/v1/` (username/password sign-in, an Up Next feed, season episode lists with exact air times,
+and the ID lookup + scrobble endpoints for Nuvio), without editing any upstream file. A daily
+GitHub Action merges upstream `dev`, runs the tests and republishes the image.
 
-Your existing Yamtrack container is not modified. The sidecar runs no migrations, no Celery and no nginx.
-
-I tested the sidecar against both **Yamtrack v0.25.3 and v0.26.3**.
+The app talks to the official API wherever it can and only uses the extras for what it lacks.
 
 ---
 
-## 1. Deploy the API sidecar on your VPS
+## 1. Switch your server to the fork
 
-The sidecar is published as a ready-made image: **`ghcr.io/ashbruh/yamtrack-mobile-api`**
-(linux/amd64 + linux/arm64). A GitHub Action rebuilds it automatically whenever a new Yamtrack release
-ships, tagged `latest` plus the matching Yamtrack version (e.g. `:0.26.3`).
+> **Back up first.** `dev` contains database migrations that aren't in any release yet. After the
+> fork's image has migrated your database, the official `v0.26.x` images can't use it anymore.
+> Upgrading to the next official release later is fine.
+>
+> ```bash
+> docker compose stop yamtrack && cp -a db db-backup-v0.26 && docker compose start yamtrack
+> ```
 
-A complete `docker-compose.yml` running Yamtrack and the sidecar. Both services read the same
-environment block, defined once with a YAML anchor:
+Then point the `yamtrack` service at the fork's image and remove the `yamtrack-api` sidecar if you had it:
 
 ```yaml
-x-yamtrack-env: &yamtrack-env
-  TZ: Europe/Berlin
-  SECRET: change-me-to-a-long-random-string    # openssl rand -hex 32
-  REDIS_URL: redis://yamtrack-redis:6379
-  URLS: https://yamtrack.example.com
-  # Any other Yamtrack variables go here once (TMDB_API, ANILIST_ID, DB_HOST, ...)
-
 services:
   yamtrack:
     container_name: yamtrack
-    image: ghcr.io/fuzzygrim/yamtrack:latest
+    image: ghcr.io/ashbruh/yamtrack:latest      # was ghcr.io/fuzzygrim/yamtrack
     restart: unless-stopped
     depends_on: [redis]
-    environment: *yamtrack-env
+    environment:
+      TZ: Asia/Dubai
+      SECRET: your-existing-secret
+      REDIS_URL: redis://yamtrack-redis:6379
+      URLS: https://yamtrack.example.com
+      API_ENABLED: "True"     # upstream is adding an API switch that defaults to off
+      # ...your other variables (TMDB_API, ANILIST_ID, ...)
     volumes:
       - ./db:/yamtrack/db
-    ports:
-      - "8000:8000"
-
-  yamtrack-api:
-    container_name: yamtrack-api
-    image: ghcr.io/ashbruh/yamtrack-mobile-api:latest   # same tag as yamtrack
-    restart: unless-stopped
-    depends_on: [yamtrack, redis]
-    user: "1000:1000"                  # Yamtrack's PUID:PGID (default 1000:1000)
-    environment: *yamtrack-env         # identical settings, defined once above
-    volumes:
-      - ./db:/yamtrack/db              # the same database as yamtrack
-    ports:
-      - "8001:8001"
-
-  redis:
-    container_name: yamtrack-redis
-    image: redis:8-alpine
-    restart: unless-stopped
-    volumes:
-      - redis_data:/data
-
-volumes:
-  redis_data:
 ```
-
-If you're behind Pangolin (or any proxy on a Docker network), replace the `ports:` entries with the
-proxy's network on both `yamtrack` and `yamtrack-api` (e.g. `networks: [yamtrack, pangolin_frontend]`).
-Pangolin then targets `http://yamtrack-api:8001`.
-
-Rules that matter:
-- **Same `SECRET`, `REDIS_URL` and database settings** as the main container.
-- **Same volume** for `/yamtrack/db` if you use SQLite.
-- **Match versions:** if you pin Yamtrack to a version (e.g. `ghcr.io/fuzzygrim/yamtrack:0.26.3`), pin the
-  sidecar to the same tag. With both on `latest`, pull both together when you update:
-  `docker compose pull && docker compose up -d`.
-- `user:` must match Yamtrack's `PUID:PGID` so the shared SQLite files keep the right owner.
-
-Start it and check it:
 
 ```bash
-docker compose pull yamtrack-api && docker compose up -d yamtrack-api
-docker exec yamtrack-api wget -qO- http://127.0.0.1:8001/api/v1/ping
+docker compose pull && docker compose up -d
+curl https://yamtrack.example.com/api/ext/v1/info
 ```
 
-You should see `{"ok": true, "service": "yamtrack-api", ...}` with your Yamtrack version.
+The last command should print `{"service":"yamtrack-ext", ...}` once Pangolin is set up (next step).
 
-Prefer building it yourself? `server/` contains the Dockerfile:
-`docker build --build-arg YAMTRACK_VERSION=latest -t yamtrack-mobile-api ./server`.
+Image tags: `:latest` (newest build) and `:dev-<commit>` (pinned). Both are amd64 + arm64.
 
-## 2. Expose it through Pangolin
+## 2. Let the app through Pangolin
 
-The app can't get past Pangolin's SSO login page, so the API needs its own resource with Pangolin
-auth **off**. The API still requires your Yamtrack username and password (or token) on every request.
+The app can't get past Pangolin's SSO login page, so `/api/` needs to skip it. The API still
+requires your Yamtrack credentials (your user token) on every request.
 
-1. In the Pangolin dashboard: **Resources → Add Resource**
-   - Name: `Yamtrack API`
-   - Subdomain: `yamtrack-api` → `yamtrack-api.ahmed-aio.fyi`
-   - Site: the same site/Newt your Yamtrack resource uses
-2. **Targets:** `http`, host `yamtrack-api`, port `8001` (Pangolin reaches it over the
-   `pangolin_frontend` network, the same way it reaches `yamtrack`).
-3. **Authentication:** turn off **Use Platform SSO** and leave password/PIN/email auth off.
-   Keep SSL on (the default).
-4. Check it from your Mac or phone:
+1. Pangolin dashboard → **Resources** → your Yamtrack resource → **Rules**.
+2. Enable rules and add: **Path** `/api/*` → **Bypass Auth** (or *Pass*). Leave everything else as it is.
+3. If you made a separate `yamtrack-api` resource for the old sidecar, delete it.
 
-   ```bash
-   curl https://yamtrack-api.ahmed-aio.fyi/api/v1/ping
-   ```
-
-   If you get `Unauthorized` as plain text, Pangolin auth is still on for that resource.
-
-Your main site `yamtrack.ahmed-aio.fyi` stays behind Pangolin SSO as before.
-
-**Security:** sign-in attempts are rate-limited (10 failures per 15 minutes per IP). App tokens are signed
-with your Yamtrack `SECRET` and stop working if you change your password, or if you click **Regenerate
-token** in Yamtrack's settings. That button doubles as "sign out all devices".
+Check it from your phone or Mac: `https://yamtrack.example.com/api/ext/v1/info` should return JSON.
+If you get Pangolin's login page instead, the rule isn't matching.
 
 ## 3. Install the app
 
@@ -141,13 +87,16 @@ token** in Yamtrack's settings. That button doubles as "sign out all devices".
 
 ## 4. Sign in
 
-- **API address:** `yamtrack-api.ahmed-aio.fyi` (`https://` and `/api/v1` are added automatically).
-  A green "Connected to Yamtrack vX" line confirms the address.
-- **Password:** your normal Yamtrack username and password.
-- **Token** (if you only log in to Yamtrack through SSO/OIDC): copy the token from
+- **Address:** your normal Yamtrack address, e.g. `yamtrack.ahmed-aio.fyi`. A green
+  "Connected to Yamtrack ..." line confirms it.
+- **Password:** your normal Yamtrack username and password. The app exchanges them for your
+  Yamtrack API token, which is all it stores.
+- **Token** (if you log in to Yamtrack only through SSO/OIDC): copy the token from
   Yamtrack → *Settings → Integrations* (it's the token in your calendar/webhook URLs).
-- **Advanced → extra header** is only needed if you ever put the API behind a proxy that wants a
-  custom header.
+- Regenerating that token in Yamtrack signs the app out everywhere.
+
+Coming from app 1.0/1.1 (the sidecar)? 1.2 will ask you to sign in again: use your main Yamtrack
+address instead of `yamtrack-api.…`.
 
 ## 5. New-episode notifications (exactly when episodes air)
 
@@ -208,11 +157,11 @@ episode, the exact one first. If that's too much, turn off ntfy, or disable app 
 - **Calendar:** releases grouped by day, shown in your local time zone, with a week strip and type filter.
   It can trigger a server refresh of release dates.
 - **Search:** TV, movies and anime, plus any other types you enabled in Yamtrack. Choose MAL or AniList for
-  anime, see tracked badges, and long-press a result to add it quickly.
+  anime, and long-press a result to add it quickly.
 - **Library:** every media type, status chips with counts, sorting, grid or list view, and search.
   Long-press to change status.
-- **Show / movie / anime pages:** tracking card, score, progress ±, rewatch entries, seasons with progress,
-  upcoming episodes, cast, where to watch, related titles and recommendations, links, history, lists,
+- **Show / movie / anime pages:** tracking card, score, progress ±, rewatch entries, seasons with their status,
+  upcoming episodes, related titles and recommendations, links, history, lists,
   metadata refresh, and per-show alert mute.
 - **Season pages:** tap to check off episodes. Long-press an episode for "watched up to here", "watch again",
   "watched on a date…", or to remove a specific watch. Also: "Mark all aired" and a season switcher.
@@ -221,7 +170,6 @@ episode, the exact one first. If that's too much, turn off ntfy, or disable app 
   notifications open their episode page directly.
 - **Editor:** status, half-star scores, progress, start and end dates, notes, delete.
 - **Lists** (create, edit, delete, add and remove items), **Statistics** (charts and top rated), and **History**.
-- Server messages from Yamtrack (e.g. "Season 2 was marked in progress automatically") appear as toasts.
 - Data is cached offline, so screens open instantly and then refresh.
 
 ## 7. Building from source (optional)
@@ -232,7 +180,8 @@ cd ios && xcodegen generate && open Yamtrack.xcodeproj
 ```
 
 The `YamtrackUITests` target holds the end-to-end tests (sign-in, alert delivery, tracking flows). They expect
-a local Yamtrack + sidecar on `http://127.0.0.1:8001`.
+a local copy of the ashbruh/Yamtrack server on `http://127.0.0.1:8001`
+(override with the `YT_SERVER` environment variable).
 
 To rebuild the unsigned IPA:
 
@@ -246,9 +195,8 @@ mkdir -p build/ipa/Payload && cp -R build/Yamtrack.xcarchive/Products/Applicatio
 
 ## API reference (for the curious)
 
-Every route is under `/api/v1/` and needs `Authorization: Bearer <token>`, except `ping` and `auth/login`.
+The app uses Yamtrack's official API (`/api/v1/`, schema at `/api/v1/schema/` when
+`SPECTACULAR_ENABLE_SERVE` is on) and these fork extras (`/api/ext/v1/`), documented in
+[the fork's FORK.md](https://github.com/ashbruh/Yamtrack/blob/mobile/FORK.md):
 
-`ping` · `auth/login` · `me` · `messages` · `home` · `library/<type>` · `library/counts` · `search` · `sources` ·
-`media/<source>/<type>/<id>` · `media/<source>/tv/<id>/season/<n>` · `track/save|delete|progress|sync` ·
-`episodes/watch|unwatch|delete_watch` · `history/<source>/<type>/<id>` · `history/delete` · `calendar` ·
-`calendar/reload` · `lists` · `lists/<id>` · `lists/for_item` · `lists/toggle` · `statistics`
+`info` · `auth/token` · `up_next` · `seasons/<source>/<id>/<season>` · `resolve` · `scrobble`

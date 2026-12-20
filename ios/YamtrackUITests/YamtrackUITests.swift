@@ -32,7 +32,7 @@ final class YamtrackUITests: XCTestCase {
         app.launch()
 
         // Sign in by typing like a user would.
-        let address = app.textFields["API address, e.g. yamtrack-api.example.com"]
+        let address = app.textFields["Yamtrack address, e.g. yamtrack.example.com"]
         XCTAssertTrue(address.waitForExistence(timeout: 10))
         shot("01-login")
         address.tap()
@@ -164,11 +164,16 @@ final class YamtrackUITests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.staticTexts["Up Next"].waitForExistence(timeout: 25))
 
+        let show = env["YT_NAV_SHOW"] ?? "The Gilded Age"
+        let season = Int(env["YT_NAV_SEASON"] ?? "4") ?? 4
+        let ep = Int(env["YT_NAV_EPISODE"] ?? "8") ?? 8
+        let code = "S\(season) · E\(ep)"
+
         // 1. Airing Soon card opens the EPISODE page.
-        let card = app.buttons.matching(NSPredicate(format: "label CONTAINS 'S28 · E7'")).firstMatch
+        let card = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", code)).firstMatch
         XCTAssertTrue(card.waitForExistence(timeout: 20), "Airing Soon card missing")
         card.tap()
-        XCTAssertTrue(app.staticTexts["S28 · E7"].waitForExistence(timeout: 20), "Episode page didn't open")
+        XCTAssertTrue(app.staticTexts[code].waitForExistence(timeout: 20), "Episode page didn't open")
         XCTAssertTrue(app.buttons["Mark Watched"].waitForExistence(timeout: 5))
         sleep(2)
         shot("20-episode")
@@ -177,19 +182,19 @@ final class YamtrackUITests: XCTestCase {
         let next = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Next'")).firstMatch
         if next.waitForExistence(timeout: 5) {
             next.tap()
-            XCTAssertTrue(app.staticTexts["S28 · E8"].waitForExistence(timeout: 10), "Next episode didn't open")
+            XCTAssertTrue(app.staticTexts["S\(season) · E\(ep + 1)"].waitForExistence(timeout: 10), "Next episode didn't open")
             app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Previous'")).firstMatch.tap()
-            XCTAssertTrue(app.staticTexts["S28 · E7"].waitForExistence(timeout: 10))
+            XCTAssertTrue(app.staticTexts[code].waitForExistence(timeout: 10))
         }
 
         // 3. Episode -> season via the breadcrumb.
-        app.buttons.matching(NSPredicate(format: "label CONTAINS 'Season 28'")).firstMatch.tap()
+        app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Season \(season)")).firstMatch.tap()
         XCTAssertTrue(app.staticTexts["Episodes"].waitForExistence(timeout: 20), "Season page didn't open")
         sleep(2)
         shot("21-season")
 
         // 4. Season -> show via the show name in the header.
-        let showLink = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Law & Order'")).firstMatch
+        let showLink = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", show)).firstMatch
         XCTAssertTrue(showLink.waitForExistence(timeout: 10), "Show link missing on season page")
         showLink.tap()
         XCTAssertTrue(app.staticTexts["Seasons"].waitForExistence(timeout: 20), "Show page didn't open")
@@ -200,10 +205,10 @@ final class YamtrackUITests: XCTestCase {
         //    episode page instead of stacking a duplicate.
         app.navigationBars.buttons.firstMatch.tap()
         XCTAssertTrue(app.staticTexts["Episodes"].waitForExistence(timeout: 10))
-        let row = app.staticTexts.matching(NSPredicate(format: "label == 'E7'")).firstMatch
+        let row = app.staticTexts.matching(NSPredicate(format: "label == %@", "E\(ep)")).firstMatch
         for _ in 0..<12 where !row.isHittable { app.swipeUp() }
         row.tap()
-        XCTAssertTrue(app.staticTexts["S28 · E7"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts[code].waitForExistence(timeout: 10))
         app.navigationBars.buttons.firstMatch.tap()
         XCTAssertTrue(app.staticTexts["Up Next"].waitForExistence(timeout: 10), "Expected to pop straight back to Up Next")
     }

@@ -122,7 +122,7 @@ struct LoginView: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Image(systemName: "server.rack").foregroundStyle(.secondary).frame(width: 22)
-                TextField("API address, e.g. yamtrack-api.example.com", text: $address)
+                TextField("Yamtrack address, e.g. yamtrack.example.com", text: $address)
                     .keyboardType(.URL)
                     .textContentType(.URL)
                     .textInputAutocapitalization(.never)

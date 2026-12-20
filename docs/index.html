@@ -122,9 +122,9 @@
     <h2>Before you install</h2>
     <div class="card">
       <ol>
-        <li>Run the API sidecar next to your Yamtrack: <code>ghcr.io/ashbruh/yamtrack-mobile-api:latest</code>
-          (<a href="https://github.com/ashbruh/yamtrack-mobile/blob/main/SETUP.md">setup guide</a>).</li>
-        <li>Expose it through your reverse proxy with proxy authentication off. The API has its own login.</li>
+        <li>Run Yamtrack from the <code>ghcr.io/ashbruh/yamtrack</code> image (Yamtrack with its official REST API;
+          <a href="https://github.com/ashbruh/yamtrack-mobile/blob/main/SETUP.md">setup guide</a>). Back up your database first.</li>
+        <li>Let <code>/api/*</code> through your reverse proxy's login page. The API has its own authentication.</li>
         <li>Install the app from the source above and sign in with your Yamtrack account.</li>
       </ol>
     </div>

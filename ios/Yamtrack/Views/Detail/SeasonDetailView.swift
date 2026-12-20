@@ -264,7 +264,7 @@ struct SeasonDetailView: View {
     private func deleteWatch(_ watch: EpisodeWatch) async {
         guard let api = model.api else { return }
         do {
-            let r = try await api.deleteWatch(episodeId: watch.id)
+            let r = try await api.deleteWatch(source: ref.source, mediaId: ref.mediaId, season: seasonNumber, episode: watch.episodeNumber ?? 0, watchId: watch.id)
             model.didMutate(messages: r.messages)
         } catch { model.show(error: error) }
     }

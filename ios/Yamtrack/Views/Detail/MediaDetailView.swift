@@ -526,7 +526,7 @@ struct MediaDetailView: View {
         working = true
         defer { working = false }
         do {
-            let r = try await api.changeProgress(type: type, instanceId: entry.id, increase: increase)
+            let r = try await api.changeProgress(entry: entry, increase: increase)
             increase ? Haptics.success() : Haptics.tap()
             model.didMutate(messages: r.messages)
         } catch {
@@ -538,7 +538,7 @@ struct MediaDetailView: View {
     private func delete(_ entry: MediaEntry) async {
         guard let api = model.api else { return }
         do {
-            let r = try await api.deleteEntry(type: type, instanceId: entry.id)
+            let r = try await api.deleteEntry(type: type, source: ref.source, mediaId: ref.mediaId, instanceId: entry.id)
             Haptics.warning()
             model.show(.info, "Removed from your library")
             model.didMutate(messages: r.messages)

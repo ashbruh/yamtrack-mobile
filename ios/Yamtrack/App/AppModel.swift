@@ -107,6 +107,7 @@ final class AppModel {
 
     private func makeClient(url: URL, token: String?) -> APIClient {
         let client = APIClient(baseURL: url, token: token, extraHeaders: extraHeaders)
+        client.currentUsername = user?.username
         client.onUnauthorized = {
             Task { @MainActor in AppModel.shared.handleExpiredSession() }
         }
@@ -115,13 +116,13 @@ final class AppModel {
 
     // MARK: Auth
 
-    /// Verifies the address points at the API sidecar. Returns the normalized URL.
+    /// Verifies the address is a Yamtrack server with the mobile extras. Returns the normalized URL.
     func probe(address: String) async throws -> (URL, PingResponse) {
         guard let url = APIClient.normalize(address) else { throw APIError.invalidURL }
         let client = makeClient(url: url, token: nil)
         let ping = try await client.ping()
-        guard ping.service == "yamtrack-api" else {
-            throw APIError.notAnAPI("That address responded, but it isn't the Yamtrack API sidecar.")
+        guard ping.service == "yamtrack-ext" else {
+            throw APIError.notAnAPI("That server runs Yamtrack without the mobile extras. Use the ghcr.io/ashbruh/yamtrack image.")
         }
         return (url, ping)
     }
@@ -144,8 +145,8 @@ final class AppModel {
         serverAddress = address
         UserDefaults.standard.set(address, forKey: Self.addressKey)
         Keychain.set(response.token, for: "token")
-        api = makeClient(url: url, token: response.token)
         setUser(response.user)
+        api = makeClient(url: url, token: response.token)
         Haptics.success()
         Task { await NotificationScheduler.shared.refresh(reason: "sign-in") }
     }
@@ -189,7 +190,7 @@ final class AppModel {
 
     func refreshUser() async {
         guard let api else { return }
-        if let me = try? await api.me() {
+        if let me = try? await api.me(username: user?.username) {
             setUser(me)
             showServerMessages(me.messages)
         }
