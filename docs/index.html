@@ -119,6 +119,22 @@
       <div class="card"><h3>Library, lists &amp; stats</h3><p>Filters, sorting, custom lists, history and charts, all synced with the web UI.</p></div>
     </div>
 
+    <h2>Nuvio + Yamtrack</h2>
+    <div class="card">
+      <p>Prefer to watch in <b>Nuvio</b>? This build of Nuvio Enhanced records what you finish, and what you mark as watched,
+        in your Yamtrack. It's rebuilt automatically for every Nuvio Enhanced release.
+        Connect it under Settings → Tracking → Yamtrack.</p>
+      <div class="buttons">
+        <a class="btn sidestore" href="sidestore://source?url=https%3A%2F%2Fraw.githubusercontent.com%2Fashbruh%2FNuvioMobile-Enhanced%2Fstore%2Fsource.json">＋ Add to SideStore</a>
+        <a class="btn altstore" href="altstore://source?url=https%3A%2F%2Fraw.githubusercontent.com%2Fashbruh%2FNuvioMobile-Enhanced%2Fstore%2Fsource.json">＋ Add to AltStore</a>
+        <button class="btn flarestore" type="button" onclick="copyNuvioSource()">Copy for FlareStore</button>
+      </div>
+      <div class="url"><code>https://raw.githubusercontent.com/ashbruh/NuvioMobile-Enhanced/store/source.json</code></div>
+      <p class="muted">Same app ID as Nuvio Enhanced, so it replaces it and keeps your data; remove the Enhanced source afterwards.
+        <a href="https://github.com/ashbruh/NuvioMobile-Enhanced/blob/yamtrack/YAMTRACK.md">Details</a> ·
+        <a href="https://github.com/ashbruh/NuvioMobile-Enhanced/releases">IPA downloads</a></p>
+    </div>
+
     <h2>Before you install</h2>
     <div class="card">
       <ol>
@@ -138,6 +154,16 @@
     try { await navigator.clipboard.writeText(SOURCE); }
     catch (e) {
       const t = document.createElement("textarea"); t.value = SOURCE; document.body.appendChild(t);
+      t.select(); document.execCommand("copy"); t.remove();
+    }
+    const toast = document.getElementById("toast");
+    toast.classList.add("show"); setTimeout(() => toast.classList.remove("show"), 1800);
+  }
+  async function copyNuvioSource() {
+    const url = "https://raw.githubusercontent.com/ashbruh/NuvioMobile-Enhanced/store/source.json";
+    try { await navigator.clipboard.writeText(url); }
+    catch (e) {
+      const t = document.createElement("textarea"); t.value = url; document.body.appendChild(t);
       t.select(); document.execCommand("copy"); t.remove();
     }
     const toast = document.getElementById("toast");
