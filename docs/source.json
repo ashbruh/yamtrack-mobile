@@ -73,6 +73,15 @@
       },
       "versions": [
         {
+          "version": "1.3.1",
+          "buildVersion": "21",
+          "date": "2026-12-29T20:43:10Z",
+          "localizedDescription": "- Fixed \"Couldn't Load (Swift.CancellationError)\" appearing when you left Calendar before it had finished loading. Lists and Statistics had the same problem.\n- Pull to refresh now always runs to the end\nYour server needs Yamtrack 0.27 or newer with `API_ENABLED=True`.",
+          "downloadURL": "https://github.com/ashbruh/yamtrack-mobile/releases/download/v1.3.1/Yamtrack-1.3.1.ipa",
+          "size": 2859702,
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "1.3.0",
           "buildVersion": "20",
           "date": "2026-12-29T20:24:38Z",
@@ -109,11 +118,11 @@
           "minOSVersion": "17.0"
         }
       ],
-      "version": "1.3.0",
-      "versionDate": "2026-12-29T20:24:38Z",
-      "versionDescription": "Works with the official Yamtrack image. No fork or extra container needed.\n- Your server needs Yamtrack 0.27 or newer with `API_ENABLED=True` (see SETUP.md)\n- The app now uses only Yamtrack's official API\n- Signing in with a password behind Pangolin needs two more bypass rules: `/accounts/login/*` and `/settings/integrations`. Signing in with a token doesn't.\n- Clearer messages when the API is turned off or the server is too old",
-      "downloadURL": "https://github.com/ashbruh/yamtrack-mobile/releases/download/v1.3.0/Yamtrack-1.3.0.ipa",
-      "size": 2851452
+      "version": "1.3.1",
+      "versionDate": "2026-12-29T20:43:10Z",
+      "versionDescription": "- Fixed \"Couldn't Load (Swift.CancellationError)\" appearing when you left Calendar before it had finished loading. Lists and Statistics had the same problem.\n- Pull to refresh now always runs to the end\nYour server needs Yamtrack 0.27 or newer with `API_ENABLED=True`.",
+      "downloadURL": "https://github.com/ashbruh/yamtrack-mobile/releases/download/v1.3.1/Yamtrack-1.3.1.ipa",
+      "size": 2859702
     }
   ],
   "news": [
