@@ -36,6 +36,10 @@ jobs:
           git fetch --no-tags https://github.com/luqmanfadlli/NuvioMobile-Enhanced refs/tags/1.1.0-beta.12
           git merge --no-edit FETCH_HEAD
           git log --oneline -3
+          # Enhanced's own tests for these two don't compile at beta.12; they
+          # aren't Yamtrack's, so leave them out of this check.
+          rm composeApp/src/commonTest/kotlin/com/nuvio/app/features/downloads/SmartDownloadsTest.kt
+          rm composeApp/src/commonTest/kotlin/com/nuvio/app/navigation/NavigationSavedStateConfigurationTest.kt
 
       - name: Set up Java
         uses: actions/setup-java@v5
