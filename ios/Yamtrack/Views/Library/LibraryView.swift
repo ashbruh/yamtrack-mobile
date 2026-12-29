@@ -76,8 +76,8 @@ struct LibraryListView: View {
         .navigationTitle(showsTypePicker ? "Library" : type.pluralLabel)
         .searchable(text: $search, prompt: "Filter \(type.pluralLabel.lowercased())")
         .toolbar { toolbar }
-        .refreshable { await reload() }
-        .task { if !loaded { await reload() } }
+        .refreshable { await finishing { await reload() } }
+        .task { if !loaded { await finishing { await reload() } } }
         .onChange(of: status) {
             UserDefaults.standard.set(status.rawValue, forKey: "library.status.\(type.rawValue)")
             Task { await reload() }
@@ -206,6 +206,7 @@ struct LibraryListView: View {
             error = nil
             if let c = await countsTask { counts = c }
         } catch is CancellationError {
+            return
         } catch {
             self.error = error
             if !entries.isEmpty { model.show(error: error) }

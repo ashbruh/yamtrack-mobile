@@ -49,7 +49,7 @@ struct StatisticsView: View {
         .background(Color(uiColor: .systemGroupedBackground))
         .navigationTitle("Statistics")
         .task(id: range) { await load() }
-        .refreshable { await load() }
+        .refreshable { await finishing { await load() } }
     }
 
     private func load() async {
@@ -59,6 +59,7 @@ struct StatisticsView: View {
             let s = try await api.statistics(start: start, end: end)
             withAnimation(.snappy) { stats = s }
             error = nil
+        } catch is CancellationError {
         } catch { self.error = error }
     }
 

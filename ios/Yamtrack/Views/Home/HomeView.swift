@@ -43,8 +43,8 @@ struct HomeView: View {
         .background(Color(uiColor: .systemGroupedBackground))
         .navigationTitle("Up Next")
         .toolbar { toolbar }
-        .refreshable { await load() }
-        .task { await load() }
+        .refreshable { await finishing { await load() } }
+        .task { await finishing { await load() } }
         .onChange(of: model.dataVersion) { Task { await load(silent: true) } }
         .onChange(of: sortRaw) { Task { await load() } }
     }
@@ -194,6 +194,7 @@ struct HomeView: View {
                 error = nil
             }
             model.showServerMessages(home?.messages)
+        } catch is CancellationError {
         } catch {
             if home == nil { self.error = error } else if !silent { model.show(error: error) }
         }

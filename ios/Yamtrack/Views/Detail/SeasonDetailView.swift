@@ -76,7 +76,7 @@ struct SeasonDetailView: View {
             }
         }
         .task { await load() }
-        .refreshable { await load() }
+        .refreshable { await finishing { await load() } }
         .onChange(of: model.dataVersion) { Task { await load() } }
         .sheet(isPresented: $showEditor) {
             TrackEditorSheet(type: .season, source: ref.source, mediaId: ref.mediaId, seasonNumber: seasonNumber,

@@ -62,7 +62,7 @@ struct MediaDetailView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { toolbar }
         .task { await load() }
-        .refreshable { await load() }
+        .refreshable { await finishing { await load() } }
         .onChange(of: model.dataVersion) { Task { await load() } }
         .sheet(item: $editor) { ctx in
             TrackEditorSheet(type: type, source: ref.source, mediaId: ref.mediaId, seasonNumber: nil,

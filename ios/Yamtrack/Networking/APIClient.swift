@@ -70,6 +70,14 @@ enum DateParsing {
     static func isoString(_ date: Date) -> String { plain.string(from: date) }
 }
 
+/// Runs `work` to the end even if the caller is cancelled. SwiftUI cancels `.task` when a screen
+/// goes away and `.refreshable` when its view updates; a load cut off like that would leave the
+/// screen without data.
+@MainActor
+func finishing(_ work: @escaping @MainActor () async -> Void) async {
+    await Task { await work() }.value
+}
+
 /// Small disk cache so screens render instantly with the last known data.
 actor ResponseCache {
     static let shared = ResponseCache()

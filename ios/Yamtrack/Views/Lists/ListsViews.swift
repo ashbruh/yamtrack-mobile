@@ -58,7 +58,7 @@ struct ListsPickerSheet: View {
             .navigationTitle("Lists")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() }.fontWeight(.semibold) } }
-            .task { await load() }
+            .task { await finishing { await load() } }
         }
         .presentationDetents([.medium, .large])
     }
@@ -70,6 +70,8 @@ struct ListsPickerSheet: View {
             item = r.item
             lists = r.lists
             error = nil
+        } catch is CancellationError {
+            return
         } catch { self.error = error }
         loaded = true
     }
@@ -135,8 +137,8 @@ struct ListsView: View {
                 Button { showCreate = true } label: { Image(systemName: "plus") }
             }
         }
-        .refreshable { await load() }
-        .task { await load() }
+        .refreshable { await finishing { await load() } }
+        .task { await finishing { await load() } }
         .onChange(of: model.dataVersion) { Task { await load() } }
         .sheet(isPresented: $showCreate) { ListEditorSheet(list: nil) }
         .sheet(item: $editing) { ListEditorSheet(list: $0) }
@@ -147,6 +149,8 @@ struct ListsView: View {
         do {
             lists = try await api.lists().lists
             error = nil
+        } catch is CancellationError {
+            return
         } catch { self.error = error }
         loaded = true
     }
@@ -302,8 +306,8 @@ struct ListDetailView: View {
                 } label: { Image(systemName: "line.3.horizontal.decrease.circle") }
             }
         }
-        .task { await load() }
-        .refreshable { await load() }
+        .task { await finishing { await load() } }
+        .refreshable { await finishing { await load() } }
         .onChange(of: sort) { Task { await load() } }
         .onChange(of: filter) { Task { await load() } }
         .onChange(of: model.dataVersion) { Task { await load() } }
@@ -318,6 +322,8 @@ struct ListDetailView: View {
             page = 1
             hasNext = r.hasNext
             error = nil
+        } catch is CancellationError {
+            return
         } catch { self.error = error }
         loaded = true
     }
@@ -383,8 +389,8 @@ struct HistoryView: View {
             }
         }
         .navigationTitle("History")
-        .task { await load() }
-        .refreshable { await load() }
+        .task { await finishing { await load() } }
+        .refreshable { await finishing { await load() } }
     }
 
     private func icon(for field: String?) -> String {
@@ -406,6 +412,8 @@ struct HistoryView: View {
             entries = r.history
             total = r.totalEntries
             error = nil
+        } catch is CancellationError {
+            return
         } catch { self.error = error }
         loaded = true
     }

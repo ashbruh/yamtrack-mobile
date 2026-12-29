@@ -392,6 +392,7 @@ extension APIClient {
             if page.pagination.next == nil || page.results.isEmpty || offset >= 2000 { break }
         }
         let tracking = await trackingTask ?? [:]
+        try Task.checkCancellation()
         return CalendarResponse(events: events.map { Convert.event($0, tracking: tracking) }
             .sorted { $0.datetime < $1.datetime })
     }

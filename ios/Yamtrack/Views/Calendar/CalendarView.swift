@@ -97,9 +97,9 @@ struct CalendarView: View {
                     }
                 }
             }
-            .refreshable { await load() }
+            .refreshable { await finishing { await load() } }
             .task {
-                await load()
+                await finishing { await load() }
                 if let target = nearestDay(to: selectedDay) {
                     proxy.scrollTo(target, anchor: .top)
                 }
@@ -125,6 +125,8 @@ struct CalendarView: View {
             let response = try await api.calendar(from: start, to: end)
             withAnimation(.snappy) { events = response.events }
             error = nil
+        } catch is CancellationError {
+            return
         } catch {
             self.error = error
         }

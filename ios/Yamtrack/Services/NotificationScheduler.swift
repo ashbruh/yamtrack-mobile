@@ -184,6 +184,7 @@ final class NotificationScheduler: NSObject {
             lastRefresh = now
             lastError = nil
             UserDefaults.standard.set(now, forKey: "notif.lastRefresh")
+        } catch is CancellationError {
         } catch {
             lastError = error.localizedDescription
         }
