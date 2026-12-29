@@ -94,7 +94,7 @@ actor ResponseCache {
     }
 }
 
-/// Thin async/await client for the Yamtrack Mobile API.
+/// Thin async/await client for Yamtrack's official REST API.
 final class APIClient: @unchecked Sendable {
     let baseURL: URL
     var token: String?
@@ -285,7 +285,7 @@ final class APIClient: @unchecked Sendable {
             throw APIError.notAnAPI("The request was blocked before reaching Yamtrack (HTTP 401). An auth proxy such as Pangolin is protecting /api/. Add a bypass rule for the /api/* path.")
         }
         if !isJSON {
-            throw APIError.notAnAPI("HTTP \(http.statusCode) from server. Is this the ashbruh/Yamtrack image (official API + mobile extras)?")
+            throw APIError.notAnAPI("HTTP \(http.statusCode) from server. Is this a Yamtrack server (0.27 or newer) with API_ENABLED=True?")
         }
         throw APIError.server(status: http.statusCode, message: message)
     }

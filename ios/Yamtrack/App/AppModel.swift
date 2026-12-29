@@ -116,15 +116,18 @@ final class AppModel {
 
     // MARK: Auth
 
-    /// Verifies the address is a Yamtrack server with the mobile extras. Returns the normalized URL.
+    /// Verifies the address is a Yamtrack server with its API turned on. Returns the normalized URL.
     func probe(address: String) async throws -> (URL, PingResponse) {
         guard let url = APIClient.normalize(address) else { throw APIError.invalidURL }
         let client = makeClient(url: url, token: nil)
-        let ping = try await client.ping()
-        guard ping.service == "yamtrack-ext" else {
-            throw APIError.notAnAPI("That server runs Yamtrack without the mobile extras. Use the ghcr.io/ashbruh/yamtrack image.")
+        do {
+            return (url, try await client.ping())
+        } catch APIError.server(status: 404, let message) {
+            if message.localizedCaseInsensitiveContains("disabled") {
+                throw APIError.notAnAPI("Yamtrack's API is turned off on this server. Set API_ENABLED=True in the Yamtrack container's environment and restart it.")
+            }
+            throw APIError.notAnAPI("No Yamtrack API at this address (HTTP 404). Check the address, and that the server runs Yamtrack 0.27 or newer.")
         }
-        return (url, ping)
     }
 
     func signIn(address: String, username: String, password: String) async throws {
@@ -160,6 +163,7 @@ final class AppModel {
         selectedTab = .home
         Task {
             await ResponseCache.shared.clear()
+            await MetadataCache.shared.clear()
             await NotificationScheduler.shared.removeAll()
         }
     }

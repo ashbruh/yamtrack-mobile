@@ -57,6 +57,7 @@ struct MoreView: View {
                 Button("Clear Image & Data Cache") {
                     Task {
                         await ResponseCache.shared.clear()
+                        await MetadataCache.shared.clear()
                         URLCache.shared.removeAllCachedResponses()
                         model.show(.success, "Cache cleared")
                     }

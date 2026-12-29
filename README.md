@@ -23,15 +23,13 @@ built on Yamtrack's official REST API.
 - **iOS app** (`ios/`): SwiftUI app (iOS 17+) for tracking TV shows, movies and anime. Includes Up Next,
   a calendar, search, library, season/episode tracking, lists and statistics, and **episode alerts
   delivered at the exact second an episode airs**.
-- **Server:** [ashbruh/Yamtrack](https://github.com/ashbruh/Yamtrack), a fork that follows Yamtrack's
-  `dev` branch (which includes Yamtrack's official REST API) and adds a few mobile extras. Image:
-  `ghcr.io/ashbruh/yamtrack`.
+- **Server:** the official Yamtrack image (0.27 or newer) with its API turned on (`API_ENABLED=True`).
+  No fork or extra container.
 
 ## Quick start
 
-1. **Back up `./db`**, then replace `ghcr.io/fuzzygrim/yamtrack` with `ghcr.io/ashbruh/yamtrack:latest`
-   in your compose file (it's a drop-in replacement; same environment and volume) and add
-   `API_ENABLED: "True"`. See [SETUP.md](SETUP.md#1-switch-your-server-to-the-fork) for why the backup matters.
+1. Run `ghcr.io/fuzzygrim/yamtrack` 0.27 or newer and add `API_ENABLED: "True"` to its environment
+   (see [SETUP.md](SETUP.md#1-run-the-official-image-with-the-api-on)).
 2. Let `/api/*` through your reverse proxy's login page (Pangolin: a *Bypass Auth* rule for `/api/*`).
    The API has its own authentication.
 3. Install the app: tap a button above to add the source to SideStore/AltStore/FlareStore (or download
@@ -44,7 +42,6 @@ Full instructions, including notifications and the ntfy backup, are in **[SETUP.
 
 | Artifact | Where | Built by |
 |---|---|---|
-| `ghcr.io/ashbruh/yamtrack:latest` / `:dev-<commit>` | GHCR, amd64 + arm64 | [ashbruh/Yamtrack](https://github.com/ashbruh/Yamtrack) (daily upstream sync, tests, publish) |
 | `ghcr.io/ashbruh/yamtrack-mobile-api` (legacy sidecar for app 1.0–1.1) | GHCR | `.github/workflows/api-image.yml` (manual only) |
 | `Yamtrack-x.y.z.ipa` (unsigned) | GitHub Releases | `.github/workflows/ios.yml` (push a `v*` tag) |
 | `source.json` (AltStore format) | GitHub Pages | Updated by `ios.yml` after each release (`scripts/update_source.py`) |

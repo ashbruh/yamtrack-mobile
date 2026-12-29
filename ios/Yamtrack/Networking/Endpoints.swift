@@ -1,13 +1,13 @@
 import Foundation
 
 /// The app's API surface, implemented on Yamtrack's official REST API
-/// (`/api/v1/`) plus the ashbruh/Yamtrack extras (`/api/ext/v1/`). Responses
-/// are converted into the app's view models here, so screens stay the same.
+/// (`/api/v1/`). Screens that need several endpoints at once are put together
+/// in OfficialComposites.swift. Responses are converted into the app's view
+/// models here, so screens stay the same.
 extension APIClient {
     // MARK: Paths
 
     static let v1 = "api/v1/"
-    static let ext = "api/ext/v1/"
 
     /// `api/v1/media/<type>/<source>/<id>/[<season>/[<episode>/]]`. Seasons and
     /// episodes live under their TV show.
@@ -22,16 +22,17 @@ extension APIClient {
 
     // MARK: Auth & meta
 
+    /// The official API's version endpoint (needs no sign-in).
     func ping() async throws -> PingResponse {
-        let info: ExtInfo = try await get("\(Self.ext)info")
-        return PingResponse(ok: true, service: info.service, apiVersion: info.extVersion,
-                            yamtrackVersion: info.yamtrackVersion)
+        let info: OInfo = try await get("\(Self.v1)info/")
+        return PingResponse(ok: true, service: "yamtrack", apiVersion: "v1", yamtrackVersion: info.version)
     }
 
+    /// Signs in on Yamtrack's own sign-in page and uses the account's API token.
     func login(username: String, password: String) async throws -> LoginResponse {
-        let token: ExtToken = try await post("\(Self.ext)auth/token", body: ["username": username, "password": password])
-        self.token = token.token
-        return LoginResponse(token: token.token, user: try await userInfo(username: token.username))
+        let token = try await fetchTokenWithPassword(username: username, password: password)
+        self.token = token
+        return LoginResponse(token: token, user: try await userInfo(username: username))
     }
 
     /// Sign in with the token shown in Yamtrack's settings (SSO accounts).
@@ -46,19 +47,20 @@ extension APIClient {
 
     private func userInfo(username: String?) async throws -> UserInfo {
         let info: OInfo = try await get("\(Self.v1)info/")
-        let ext = try? await ping()
         let types: [MediaType] = [.tv, .movie, .anime, .manga, .game, .book, .comic, .boardgame]
         return UserInfo(id: 0, username: username ?? "Yamtrack user",
                         enabledMediaTypes: types.map(\.rawValue), activeMediaTypes: nil,
                         watchProviderRegion: nil, dateFormat: nil, calendarToken: token,
                         trackTime: info.trackTime, timezone: info.timezone,
-                        apiVersion: ext?.apiVersion, yamtrackVersion: info.version, messages: nil)
+                        apiVersion: "v1", yamtrackVersion: info.version, messages: nil)
     }
 
     // MARK: Browse
 
     func home(sort: HomeSort) -> AsyncThrowingStream<HomeResponse, Error> {
-        let upstream: AsyncThrowingStream<ExtUpNext, Error> = cachedGet("\(Self.ext)up_next", query: ["sort": sort.rawValue])
+        let upstream: AsyncThrowingStream<UpNextData, Error> = cachedComposite("up_next|\(sort.rawValue)") {
+            try await self.buildUpNext(sort: sort)
+        }
         return AsyncThrowingStream { continuation in
             let task = Task {
                 do {
@@ -74,7 +76,7 @@ extension APIClient {
         }
     }
 
-    private static func homeResponse(_ page: ExtUpNext, sort: HomeSort) -> HomeResponse {
+    private static func homeResponse(_ page: UpNextData, sort: HomeSort) -> HomeResponse {
         let sections = page.sections.compactMap { section -> HomeSection? in
             guard let status = TrackStatus(rawValue: section.status) else { return nil }
             var order: [MediaType] = []
@@ -206,7 +208,7 @@ extension APIClient {
     }
 
     func season(source: String, mediaId: String, number: Int) async throws -> SeasonDetail {
-        async let extTask: ExtSeason = get("\(Self.ext)seasons/\(source)/\(mediaId.urlPathEscaped)/\(number)")
+        async let extTask = buildSeason(source: source, mediaId: mediaId, number: number)
         async let completeTask: OComplete? = try? get(Self.mediaPath(.season, source, mediaId, season: number))
         let ext = try await extTask
         let complete = await completeTask
@@ -273,6 +275,9 @@ extension APIClient {
         create["media_id"] = mediaId
         if type == .season { create["season_number"] = seasonNumber }
         if create["status"] == nil { create["status"] = (type == .movie ? TrackStatus.completed : .planning).code }
+        // New media are checked with Yamtrack's web forms, where progress is
+        // required for anime, manga, books, comics and board games.
+        if type.hasProgressField && create["progress"] == nil { create["progress"] = 0 }
         try await perform("POST", "\(Self.v1)media/\(type.rawValue)/", body: create)
         return TrackResponse(entry: nil, created: true, messages: nil)
     }
@@ -316,7 +321,7 @@ extension APIClient {
                       date: Date? = nil, upTo: Bool = false) async throws -> TrackResponse {
         var numbers = [episode]
         if upTo {
-            let ext: ExtSeason = try await get("\(Self.ext)seasons/\(source)/\(mediaId.urlPathEscaped)/\(season)")
+            let ext = try await buildSeason(source: source, mediaId: mediaId, number: season)
             let today = Calendar.current.startOfDay(for: .now)
             numbers = ext.episodes.filter { ep in
                 guard ep.episodeNumber <= episode, !ep.watched else { return false }
@@ -338,8 +343,8 @@ extension APIClient {
 
     /// Removes the most recent watch of an episode.
     func unwatchEpisode(source: String, mediaId: String, season: Int, episode: Int) async throws -> TrackResponse {
-        let ext: ExtSeason = try await get("\(Self.ext)seasons/\(source)/\(mediaId.urlPathEscaped)/\(season)")
-        guard let latest = ext.episodes.first(where: { $0.episodeNumber == episode })?.watches.first else {
+        let watches = (try? await episodeWatches(source: source, mediaId: mediaId, season: season, episode: episode)) ?? []
+        guard let latest = watches.first else {
             return TrackResponse(entry: nil, created: false, messages: nil)
         }
         return try await deleteWatch(source: source, mediaId: mediaId, season: season, episode: episode,
@@ -393,11 +398,11 @@ extension APIClient {
 
     /// "source|media_id" -> (status, entry id) for in-progress and planned media.
     private func tracking() async throws -> [String: EventTracking] {
-        let page: ExtUpNext = try await get("\(Self.ext)up_next")
         var map: [String: EventTracking] = [:]
-        for section in page.sections {
-            guard let status = TrackStatus(rawValue: section.status) else { continue }
-            for media in section.results {
+        for status in [TrackStatus.inProgress, .planning] {
+            async let shows: [OMedia] = allPages("\(Self.v1)media/", query: ["status": String(status.code)])
+            async let seasons: [OMedia] = allPages("\(Self.v1)media/season/", query: ["status": String(status.code)])
+            for media in try await shows + seasons {
                 let key = "\(media.item.source)|\(media.item.mediaId)"
                 if map[key] == nil { map[key] = EventTracking(status: status, id: media.consumptionId ?? 0) }
             }
@@ -600,7 +605,7 @@ enum Convert {
                          title: title, item: ref, tracking: tracking["\(e.item.source)|\(e.item.mediaId)"])
     }
 
-    static func episode(_ e: ExtSeason.Ep, season: Int, show: ExtSeason) -> EpisodeInfo {
+    static func episode(_ e: SeasonData.Ep, season: Int, show: SeasonData) -> EpisodeInfo {
         let air = e.airDatetime.map {
             EventInfo(id: 0, datetime: $0, contentNumber: e.episodeNumber,
                       timeUnknown: !(e.airTimeKnown ?? false), dateUnknown: isDateUnknown($0),

@@ -1,8 +1,8 @@
 import Foundation
 
-// Wire types for Yamtrack's official REST API (/api/v1/) and the fork's extras
-// (/api/ext/v1/). Endpoints.swift converts them into the app's view models, so
-// screens don't depend on the server's JSON shapes.
+// Wire types for Yamtrack's official REST API (/api/v1/). Endpoints.swift
+// converts them into the app's view models, so screens don't depend on the
+// server's JSON shapes.
 
 /// Official status codes: 0 Planning, 1 In progress, 2 Paused, 3 Completed, 4 Dropped.
 extension TrackStatus {
@@ -39,7 +39,7 @@ struct OPage<T: Decodable>: Decodable {
     let results: [T]
 }
 
-struct OItem: Decodable, Hashable {
+struct OItem: Codable, Hashable {
     let mediaId: String
     let source: String
     let mediaType: MediaType
@@ -66,7 +66,7 @@ struct OItem: Decodable, Hashable {
 }
 
 /// A tracked (or untracked) media row: `id` is the item, `consumption_id` the entry.
-struct OMedia: Decodable {
+struct OMedia: Codable {
     let id: Int?
     let consumptionId: Int?
     let item: OItem
@@ -79,13 +79,13 @@ struct OMedia: Decodable {
     let startDate: Date?
     let endDate: Date?
     let notes: String?
-    // Extras (/api/ext/v1/up_next)
+    // Filled in on the device for Up Next (see OfficialComposites.swift)
     let mediaType: MediaType?
     let maxProgress: Int?
     let nextEvent: ONextEvent?
 }
 
-struct ONextEvent: Decodable {
+struct ONextEvent: Codable {
     let datetime: Date
     let contentNumber: Int?
 }
@@ -246,49 +246,4 @@ struct OStats: Decodable {
     let scoreDistribution: OStatsChart
     let statusDistribution: OStatsChart
     let topRated: [OTimelineItem]?
-}
-
-// MARK: Extras
-
-struct ExtInfo: Decodable {
-    let service: String
-    let extVersion: String?
-    let yamtrackVersion: String?
-    let features: [String]?
-}
-
-struct ExtToken: Decodable { let token: String; let username: String }
-
-struct ExtUpNext: Decodable {
-    struct Section: Decodable { let status: String; let results: [OMedia] }
-    let sections: [Section]
-}
-
-struct ExtSeason: Decodable {
-    struct Watch: Decodable {
-        let consumptionId: Int
-        let endDate: Date?
-        let notes: String?
-    }
-    struct Ep: Decodable {
-        let episodeNumber: Int
-        let title: String?
-        let overview: String?
-        let image: String?
-        let airDate: String?
-        let airDatetime: Date?
-        let airTimeKnown: Bool?
-        let runtimeMinutes: Int?
-        let watched: Bool
-        let watches: [Watch]
-    }
-    let mediaId: String
-    let source: String
-    let seasonNumber: Int
-    let title: String?
-    let seasonTitle: String?
-    let image: String?
-    let showImage: String?
-    let seasonCount: Int?
-    let episodes: [Ep]
 }
