@@ -1,0 +1,77 @@
+name: "Temporary: check the Nuvio fork builds"
+
+# Temporary: the Nuvio fork could not get a Mac runner on Dec 29, so this
+# compiles the fork's yamtrack branch merged with Enhanced 1.1.0-beta.12 and
+# runs its Yamtrack tests. Publishes nothing. Delete this branch afterwards.
+on:
+  push:
+    branches: [nuvio-check]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nuvio-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Compile and run the Yamtrack tests
+    runs-on: macos-latest
+    timeout-minutes: 180
+    env:
+      GRADLE_OPTS: -Dfile.encoding=UTF-8
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          repository: ashbruh/NuvioMobile-Enhanced
+          ref: yamtrack
+          fetch-depth: 0
+
+      - name: Merge Enhanced 1.1.0-beta.12, as the SideStore build will
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch --no-tags https://github.com/luqmanfadlli/NuvioMobile-Enhanced refs/tags/1.1.0-beta.12
+          git merge --no-edit FETCH_HEAD
+          git log --oneline -3
+
+      - name: Set up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Cache Kotlin Native
+        uses: actions/cache@v5
+        with:
+          path: ~/.konan
+          key: konan-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('gradle/libs.versions.toml') }}
+          restore-keys: |
+            konan-${{ runner.os }}-${{ runner.arch }}-
+
+      - name: Configure build properties
+        run: |
+          set -euo pipefail
+          : > local.properties
+          gradle_user_home="${GRADLE_USER_HOME:-${HOME}/.gradle}"
+          mkdir -p "${gradle_user_home}"
+          {
+            echo "org.gradle.jvmargs=-Xmx2048M -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=768M -XX:+UseG1GC"
+            echo "kotlin.daemon.jvmargs=-Xmx1024M"
+            echo "kotlin.native.jvmArgs=-Xmx5120M -XX:+UseG1GC"
+            echo "org.gradle.parallel=false"
+            echo "org.gradle.workers.max=1"
+            echo "kotlin.native.disableCompilerDaemon=true"
+          } >> "${gradle_user_home}/gradle.properties"
+          xcodebuild -version
+
+      - name: Prepare iOS dependencies
+        run: ./scripts/prepare-ios-dependencies.sh
+
+      - name: Run the Yamtrack tests (iOS simulator)
+        run: ./gradlew :composeApp:iosSimulatorArm64Test --tests 'com.nuvio.app.features.yamtrack.*' --stacktrace
